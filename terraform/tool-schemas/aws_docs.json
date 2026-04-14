@@ -1,0 +1,5 @@
+[
+  {"name":"search_documentation","description":"Search AWS documentation using the official search API. Returns matching documentation pages with titles, URLs, and snippets.","inputSchema":{"type":"object","properties":{"search_phrase":{"type":"string","description":"Search query for AWS documentation"},"limit":{"type":"integer","description":"Maximum number of results (default: 10)"}},"required":["search_phrase"]}},
+  {"name":"read_documentation","description":"Fetch an AWS documentation page and return its content. URL must start with https://docs.aws.amazon.com/.","inputSchema":{"type":"object","properties":{"url":{"type":"string","description":"Full URL of the AWS documentation page (must start with https://docs.aws.amazon.com/)"}},"required":["url"]}},
+  {"name":"recommend","description":"Get content recommendations for an AWS documentation page. Returns related documentation pages.","inputSchema":{"type":"object","properties":{"url":{"type":"string","description":"Full URL of the AWS documentation page (must start with https://docs.aws.amazon.com/)"}},"required":["url"]}}
+]

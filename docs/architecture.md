@@ -20,6 +20,8 @@ Esta documentación está dirigida a arquitectos de soluciones, ingenieros DevOp
                                  │  │             │       │  cur-analyst-mcp ─────> Cost Explorer +      │ │
                                  │  │             │       │                         Athena CUR 2.0       │ │
                                  │  │             │       │  pricing-mcp ─────────> AWS Pricing API      │ │
+                                 │  │             │       │  billing-mcp ─────────> Budgets + CE API      │ │
+                                 │  │             │       │  aws-docs-mcp ────────> AWS Docs API          │ │
                                  │  │             │       │                                              │ │
                                  │  │             │       │  lambda-proxy ────────────────┐              │ │
                                  │  └─────────────┘       └───────────────────────────────┼──────────────┘ │
@@ -47,6 +49,9 @@ Todos los destinos del Gateway son **funciones Lambda**. La Lambda `lambda-proxy
 | **athena-mcp** | Lambda que implementa el protocolo MCP para consultas de Athena (8 herramientas). |
 | **cur-analyst-mcp** | Lambda que implementa el protocolo MCP para análisis de Cost Explorer + Athena CUR 2.0 (1 herramienta). |
 | **pricing-mcp** | Lambda que implementa el protocolo MCP para la API de AWS Pricing (5 herramientas). |
+| **billing-mcp** | Lambda que implementa el protocolo MCP para gestión de costos avanzada: presupuestos, anomalías, RI/SP (8 herramientas). |
+| **aws-docs-mcp** | Lambda que proporciona búsqueda y lectura de documentación oficial de AWS (3 herramientas). |
+| **wa-security-mcp** | Lambda opcional para evaluación de seguridad según Well-Architected Framework (4 herramientas). |
 | **test-mcp** | Lambda ficticia para verificación del Gateway (`hello`, `echo`). |
 
 ## Flujo de Datos
@@ -65,6 +70,9 @@ Todos los destinos del Gateway son **funciones Lambda**. La Lambda `lambda-proxy
 | `athena-mcp` | Ejecución de consultas Athena |
 | `cur-analyst-mcp` | Análisis de Cost Explorer + Athena CUR 2.0 |
 | `pricing-mcp` | Consultas de precios de servicios AWS en tiempo real |
+| `billing-mcp` | Presupuestos, anomalías, cobertura RI/SP |
+| `aws-docs-mcp` | Búsqueda y lectura de documentación AWS |
+| `wa-security-mcp` (opcional) | Evaluación de seguridad Well-Architected |
 | `test-mcp` | Verificación del Gateway (ficticio) |
 
 ## Estructura del Proyecto
@@ -111,6 +119,12 @@ aws-finops-mcp-gateway/
 │           │   └── lambda_function.py # Herramientas de consultas Athena
 │           ├── pricing/
 │           │   └── lambda_function.py # Herramientas de precios AWS
+│           ├── billing/
+│           │   └── lambda_function.py # Herramientas de facturación y gestión de costos
+│           ├── aws_docs/
+│           │   └── lambda_function.py # Búsqueda de documentación AWS
+│           ├── wa_security/
+│           │   └── lambda_function.py # Evaluación de seguridad (opcional)
 │           └── cur_analyst/
 │               └── lambda_function.py # Herramienta de análisis CUR
 │
@@ -134,7 +148,10 @@ aws-finops-mcp-gateway/
     │   ├── cost_explorer.json
     │   ├── athena.json
     │   ├── cur_analyst.json
-    │   └── pricing.json
+    │   ├── pricing.json
+    │   ├── billing.json
+    │   ├── aws_docs.json
+    │   └── wa_security.json
     │
     └── modules/
         ├── agentcore-gateway/     # Configuración del Gateway

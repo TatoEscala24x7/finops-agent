@@ -59,6 +59,21 @@ output "mcp_pricing_lambda_arn" {
   value       = module.mcp_pricing.function_arn
 }
 
+output "mcp_billing_lambda_arn" {
+  description = "Billing & Cost Management MCP Lambda function ARN"
+  value       = module.mcp_billing.function_arn
+}
+
+output "mcp_aws_docs_lambda_arn" {
+  description = "AWS Documentation MCP Lambda function ARN"
+  value       = module.mcp_aws_docs.function_arn
+}
+
+output "mcp_wa_security_lambda_arn" {
+  description = "Well-Architected Security MCP Lambda function ARN (optional)"
+  value       = var.enable_wa_security ? module.mcp_wa_security[0].function_arn : null
+}
+
 output "mcp_target_ids" {
   description = "Map of MCP Lambda target names to their target IDs"
   value       = module.agentcore_gateway.mcp_target_ids
@@ -76,6 +91,8 @@ output "mcp_client_config" {
       cost_explorer = "cost-explorer-mcp"
       athena        = "athena-mcp"
       pricing       = "pricing-mcp"
+      billing       = "billing-mcp"
+      aws_docs      = "aws-docs-mcp"
     }
   }
 }

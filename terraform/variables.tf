@@ -209,6 +209,12 @@ variable "enable_vpc" {
   default     = false
 }
 
+variable "enable_wa_security" {
+  description = "Deploy the optional Well-Architected Security Assessment MCP Lambda (requires GuardDuty, Security Hub, Inspector, Config permissions)"
+  type        = bool
+  default     = false
+}
+
 variable "vpc_cidr" {
   description = "CIDR block for the Lambda VPC (only used when enable_vpc = true)"
   type        = string

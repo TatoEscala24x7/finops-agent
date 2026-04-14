@@ -29,6 +29,8 @@ Data Collection Account              Management/Payer Account
 │  - cur-analyst-mcp      │  Role   │                         │
 │  - athena-mcp           │         │                         │
 │  - pricing-mcp          │         │                         │
+│  - billing-mcp          │         │                         │
+│  - aws-docs-mcp         │         │                         │
 └─────────────────────────┘         └─────────────────────────┘
 ```
 
@@ -47,7 +49,7 @@ Un solo `make deploy` crea recursos en ambas cuentas. Para multi-cuenta, Terrafo
 
 Esto despliega la infraestructura del AWS FinOps Agent:
 - AgentCore Gateway con autenticación JWT
-- Funciones AWS Lambda (cost-explorer-mcp, athena-mcp, cur-analyst-mcp, pricing-mcp, lambda-proxy)
+- Funciones AWS Lambda (cost-explorer-mcp, athena-mcp, cur-analyst-mcp, pricing-mcp, billing-mcp, aws-docs-mcp, lambda-proxy)
 - Roles y políticas IAM (incluyendo rol multi-cuenta si está configurado)
 - AgentCore Runtime (contenedor aws-api-mcp-server)
 
@@ -78,20 +80,23 @@ El AWS FinOps Agent centraliza el acceso a datos financieros de la nube a travé
 - Generar informes mensuales comparativos de costos con un solo comando (`analyze_cur`)
 - Analizar datos detallados de CUR 2.0 mediante consultas SQL en Athena
 - Consultar precios públicos de cualquier servicio AWS para planificación y estimación de costos
+- Monitorear presupuestos de AWS y detectar anomalías de costos automáticamente
 
 **Para arquitectos de soluciones:**
 - Evaluar el costo de diferentes configuraciones de infraestructura consultando precios en tiempo real
 - Comparar precios entre regiones para decisiones de ubicación de cargas de trabajo
 - Acceder a datos de precios en lote (CSV/JSON) para modelado de costos offline
+- Consultar documentación oficial de AWS directamente desde el agente para validar decisiones de arquitectura
 
 **Para ingenieros DevOps y plataforma:**
 - Despliegue automatizado con Terraform y un solo `make deploy`
 - Autenticación JWT integrada con cualquier proveedor OIDC (Okta, Azure AD, Auth0)
 - Opción de aislamiento de red mediante VPC con 8 endpoints privados (sin NAT Gateway)
 - Integración con n8n para flujos de trabajo automatizados de FinOps
+- Evaluación opcional de postura de seguridad según el Well-Architected Framework
 
 **Para desarrolladores que integran clientes MCP:**
-- 22 herramientas MCP disponibles a través de un único endpoint de gateway
+- 33+ herramientas MCP disponibles a través de un único endpoint de gateway
 - Protocolo MCP estándar compatible con QuickSuite, Claude Code y otros clientes
 - Esquemas JSON documentados para cada herramienta en `terraform/tool-schemas/`
 
@@ -217,6 +222,9 @@ Después del despliegue, configure su cliente MCP (QuickSuite) para conectarse a
 | `athena-mcp`                   | 8            | Consultas SQL sobre datos CUR 2.0 en Amazon Athena para análisis detallado de facturación |
 | `cur-analyst-mcp`              | 1            | Informes mensuales automatizados que combinan 20 consultas de Cost Explorer y Athena CUR 2.0 |
 | `pricing-mcp`                  | 5            | Precios públicos de servicios AWS en tiempo real: catálogo de servicios, filtros por atributo, comparación entre regiones |
+| `billing-mcp`                  | 8            | Presupuestos, anomalías de costos, cobertura y utilización de RI/SP, recomendaciones de compra, Free Tier |
+| `aws-docs-mcp`                 | 3            | Búsqueda y lectura de documentación oficial de AWS en tiempo real |
+| `wa-security-mcp` (opcional)   | 4            | Evaluación de postura de seguridad según Well-Architected Framework (GuardDuty, Security Hub, Inspector, Config) |
 
 ## Documentación
 
@@ -224,7 +232,7 @@ Después del despliegue, configure su cliente MCP (QuickSuite) para conectarse a
 | -------------------------------------------------------- | ------------------------------------------------------------ |
 | [Seguridad](SECURITY.md)                                | Controles de seguridad, modelo de responsabilidad compartida, diseño IAM, seguridad de IA (escaneado con Checkov, Semgrep) |
 | [Arquitectura](docs/architecture.md)                     | Arquitectura detallada, componentes, estructura del proyecto |
-| [Referencia de Herramientas MCP](docs/mcp-tools-reference.md) | Las 22 herramientas MCP por destino                    |
+| [Referencia de Herramientas MCP](docs/mcp-tools-reference.md) | Las 33+ herramientas MCP por destino                    |
 | [Configuración](docs/configuration.md)                   | tfvars, permisos, comandos make                              |
 | [Solución de Problemas](docs/troubleshooting.md)         | Depuración, registros, problemas comunes                     |
 | [Integración con n8n](docs/n8n-integration.md)           | Lambda multi-cuenta para flujos de trabajo CFM               |

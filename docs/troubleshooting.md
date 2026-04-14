@@ -76,6 +76,9 @@ aws logs tail /aws/lambda/finops-mcp-cost-explorer-mcp --follow
 aws logs tail /aws/lambda/finops-mcp-athena-mcp --follow
 aws logs tail /aws/lambda/finops-mcp-cur-analyst-mcp --follow
 aws logs tail /aws/lambda/finops-mcp-pricing-mcp --follow
+aws logs tail /aws/lambda/finops-mcp-billing-mcp --follow
+aws logs tail /aws/lambda/finops-mcp-aws-docs-mcp --follow
+aws logs tail /aws/lambda/finops-mcp-wa-security-mcp --follow  # if enabled
 ```
 
 ### Estado del Runtime

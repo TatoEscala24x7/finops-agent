@@ -1,6 +1,6 @@
 # Referencia de Herramientas MCP
 
-Este documento describe las 22 herramientas MCP disponibles en el AWS FinOps Agent, organizadas por destino del Gateway. Cada destino es una función Lambda independiente con su propio rol IAM y permisos específicos.
+Este documento describe las 33+ herramientas MCP disponibles en el AWS FinOps Agent, organizadas por destino del Gateway. Cada destino es una función Lambda independiente con su propio rol IAM y permisos específicos.
 
 **¿Cómo elegir la herramienta correcta?**
 - Para consultas rápidas de costos actuales → use **Cost Explorer MCP**
@@ -8,6 +8,9 @@ Este documento describe las 22 herramientas MCP disponibles en el AWS FinOps Age
 - Para informes mensuales completos con un solo comando → use **CUR Analyst MCP**
 - Para conocer precios públicos de servicios AWS antes de aprovisionar → use **Pricing MCP**
 - Para operaciones AWS no cubiertas por las herramientas especializadas → use **AWS API MCP**
+- Para presupuestos, anomalías y análisis de Savings Plans/RI → use **Billing MCP**
+- Para consultar documentación oficial de AWS → use **AWS Documentation MCP**
+- Para evaluación de seguridad según Well-Architected (opcional) → use **WA Security MCP**
 
 ## AWS API MCP Server (vía lambda-proxy)
 
@@ -142,6 +145,50 @@ La API de Pricing requiere un flujo de descubrimiento progresivo. No es posible 
 
 ---
 
+## Billing & Cost Management MCP
+
+**Target Name**: `billing-mcp`
+
+Lambda que implementa el protocolo MCP para capacidades avanzadas de gestión de costos y facturación de AWS, complementando las herramientas de Cost Explorer MCP con funcionalidades adicionales como presupuestos, detección de anomalías, y análisis de Savings Plans y Reserved Instances.
+
+| Tool | Descripción |
+|------|-------------|
+| `get_free_tier_usage` | Verificar el uso y los límites del Free Tier de AWS |
+| `describe_budgets` | Listar los presupuestos de AWS configurados en la cuenta |
+| `get_anomalies` | Detectar anomalías de costos en un rango de fechas |
+| `get_cost_categories` | Listar las categorías de costos definidas en la cuenta |
+| `get_reservation_coverage` | Analizar la cobertura de Reserved Instances por servicio |
+| `get_savings_plans_coverage` | Analizar la cobertura de Savings Plans |
+| `get_savings_plans_utilization` | Verificar las tasas de utilización de Savings Plans |
+| `get_reservation_purchase_recommendation` | Obtener recomendaciones de compra de Reserved Instances |
+
+## AWS Documentation MCP
+
+**Target Name**: `aws-docs-mcp`
+
+Lambda que proporciona acceso a la documentación oficial de AWS. No requiere permisos IAM ya que funciona mediante llamadas HTTP a la API de búsqueda de documentación de AWS.
+
+| Tool | Descripción |
+|------|-------------|
+| `search_documentation` | Buscar en la documentación de AWS usando la API oficial de búsqueda |
+| `read_documentation` | Obtener el contenido de una página de documentación de AWS |
+| `recommend` | Obtener recomendaciones de contenido relacionado para una página de documentación |
+
+## Well-Architected Security MCP (Opcional)
+
+**Target Name**: `wa-security-mcp`
+
+Lambda opcional para evaluación de postura de seguridad según el pilar de seguridad del AWS Well-Architected Framework. Se habilita con `enable_wa_security = true` en la configuración de Terraform. Requiere que los servicios de seguridad (GuardDuty, Security Hub, Inspector, AWS Config) estén habilitados en la cuenta.
+
+| Tool | Descripción |
+|------|-------------|
+| `check_security_services` | Verificar el estado operativo de los servicios de seguridad de AWS |
+| `get_security_findings` | Obtener hallazgos de seguridad desde AWS Security Hub |
+| `explore_aws_resources` | Descubrir recursos de AWS a través de AWS Config |
+| `get_resource_compliance` | Obtener el estado de cumplimiento de recursos desde AWS Config |
+
+---
+
 ## Test MCP (Dummy)
 
 **Target Name**: `test-mcp`
@@ -164,6 +211,9 @@ Lambda de prueba para verificación del Gateway. No está destinada para uso en 
 | athena-mcp | 8 |
 | cur-analyst-mcp | 1 |
 | pricing-mcp | 5 |
-| **Total** | **22** |
+| billing-mcp | 8 |
+| aws-docs-mcp | 3 |
+| wa-security-mcp (opcional) | 4 |
+| **Total** | **33 (+4 opcionales)** |
 
 (Excluye las herramientas dummy de test-mcp)

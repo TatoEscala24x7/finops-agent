@@ -137,6 +137,17 @@ runtime_aws_policy_arn = "arn:aws:iam::aws:policy/PowerUserAccess"
 runtime_aws_policy_arn = "arn:aws:iam::123456789012:policy/MyCustomPolicy"
 ```
 
+## Módulos Opcionales
+
+### Well-Architected Security Assessment
+
+Habilita la evaluación de postura de seguridad según el pilar de seguridad del AWS Well-Architected Framework. Requiere que los servicios de seguridad (GuardDuty, Security Hub, Inspector, AWS Config) estén habilitados en la cuenta.
+
+```hcl
+# Well-Architected Security Assessment (requires GuardDuty, Security Hub, Inspector, Config)
+# enable_wa_security = false
+```
+
 ## Comandos Make
 
 | Comando | Descripción |

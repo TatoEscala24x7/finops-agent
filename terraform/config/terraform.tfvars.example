@@ -94,6 +94,9 @@ enable_vpc = true
 # Optional Configuration
 # -----------------------------------------------------------------------------
 
+# Enable Well-Architected Security Assessment MCP (requires GuardDuty, Security Hub, Inspector, Config)
+# enable_wa_security = false
+
 # Environment name (dev, staging, prod)
 environment = "dev"
 

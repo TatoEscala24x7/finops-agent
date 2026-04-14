@@ -27,6 +27,9 @@ locals {
   athena_tools        = jsondecode(file("${path.module}/tool-schemas/athena.json"))
   cur_analyst_tools   = jsondecode(file("${path.module}/tool-schemas/cur_analyst.json"))
   pricing_tools       = jsondecode(file("${path.module}/tool-schemas/pricing.json"))
+  billing_tools       = jsondecode(file("${path.module}/tool-schemas/billing.json"))
+  aws_docs_tools      = jsondecode(file("${path.module}/tool-schemas/aws_docs.json"))
+  wa_security_tools   = jsondecode(file("${path.module}/tool-schemas/wa_security.json"))
 }
 
 # -----------------------------------------------------------------------------
@@ -315,6 +318,111 @@ module "mcp_cur_analyst" {
   tags = local.common_tags
 }
 
+# Billing & Cost Management MCP Lambda - Budgets, anomalies, RI/SP coverage
+module "mcp_billing" {
+  source = "./modules/mcp-lambda"
+
+  project_name        = var.project_name
+  server_name         = "billing"
+  description         = "AWS Billing & Cost Management MCP tools for budgets, anomalies, and savings analysis"
+  source_file         = "${path.module}/../src/lambda/mcp_servers/billing/lambda_function.py"
+  aws_region          = var.aws_region
+  timeout             = 30
+  memory_size         = 256
+  gateway_arn_pattern = local.gateway_arn_pattern
+
+  cross_account_enabled     = local.cross_account_enabled
+  cross_account_role_arn    = local.management_role_arn
+  cross_account_external_id = local.cross_account_external_id
+
+  iam_policy_statements = [
+    {
+      actions = [
+        "freetier:GetFreeTierUsage",
+        "budgets:ViewBudget",
+        "ce:GetAnomalies",
+        "ce:GetCostCategories",
+        "ce:GetReservationCoverage",
+        "ce:GetSavingsPlansCoverage",
+        "ce:GetSavingsPlansUtilization",
+        "ce:GetReservationPurchaseRecommendation",
+        "sts:GetCallerIdentity"
+      ]
+      resources = ["*"]
+    }
+  ]
+
+  subnet_ids                     = var.enable_vpc ? module.vpc[0].private_subnet_ids : []
+  security_group_ids             = var.enable_vpc ? [module.vpc[0].lambda_security_group_id] : []
+  reserved_concurrent_executions = var.lambda_reserved_concurrent_executions
+  log_retention_in_days          = var.log_retention_in_days
+  lambda_kms_key_arn             = var.lambda_kms_key_arn
+
+  tags = local.common_tags
+}
+
+# AWS Documentation MCP Lambda - Search and read AWS docs
+module "mcp_aws_docs" {
+  source = "./modules/mcp-lambda"
+
+  project_name        = var.project_name
+  server_name         = "aws-docs"
+  description         = "AWS Documentation MCP tools for searching and reading AWS documentation"
+  source_file         = "${path.module}/../src/lambda/mcp_servers/aws_docs/lambda_function.py"
+  aws_region          = var.aws_region
+  timeout             = 30
+  memory_size         = 256
+  gateway_arn_pattern = local.gateway_arn_pattern
+
+  iam_policy_statements = []
+
+  subnet_ids                     = var.enable_vpc ? module.vpc[0].private_subnet_ids : []
+  security_group_ids             = var.enable_vpc ? [module.vpc[0].lambda_security_group_id] : []
+  reserved_concurrent_executions = var.lambda_reserved_concurrent_executions
+  log_retention_in_days          = var.log_retention_in_days
+  lambda_kms_key_arn             = var.lambda_kms_key_arn
+
+  tags = local.common_tags
+}
+
+# Well-Architected Security MCP Lambda (OPTIONAL)
+module "mcp_wa_security" {
+  count  = var.enable_wa_security ? 1 : 0
+  source = "./modules/mcp-lambda"
+
+  project_name        = var.project_name
+  server_name         = "wa-security"
+  description         = "Well-Architected Security Assessment MCP tools (optional)"
+  source_file         = "${path.module}/../src/lambda/mcp_servers/wa_security/lambda_function.py"
+  aws_region          = var.aws_region
+  timeout             = 60
+  memory_size         = 256
+  gateway_arn_pattern = local.gateway_arn_pattern
+
+  iam_policy_statements = [
+    {
+      actions = [
+        "guardduty:ListDetectors",
+        "securityhub:DescribeHub",
+        "securityhub:GetFindings",
+        "inspector2:ListCoverage",
+        "access-analyzer:ListAnalyzers",
+        "config:ListDiscoveredResources",
+        "config:DescribeComplianceByResource"
+      ]
+      resources = ["*"]
+    }
+  ]
+
+  subnet_ids                     = var.enable_vpc ? module.vpc[0].private_subnet_ids : []
+  security_group_ids             = var.enable_vpc ? [module.vpc[0].lambda_security_group_id] : []
+  reserved_concurrent_executions = var.lambda_reserved_concurrent_executions
+  log_retention_in_days          = var.log_retention_in_days
+  lambda_kms_key_arn             = var.lambda_kms_key_arn
+
+  tags = local.common_tags
+}
+
 # Pricing MCP Lambda - AWS Pricing API tools
 module "mcp_pricing" {
   source = "./modules/mcp-lambda"
@@ -367,7 +475,7 @@ module "agentcore_gateway" {
   jwt_allowed_clients   = var.jwt_allowed_clients
 
   # MCP Lambda targets
-  mcp_lambda_targets = [
+  mcp_lambda_targets = concat([
     {
       name         = "test-mcp"
       description  = "Simple test MCP tools (hello, echo)"
@@ -397,8 +505,27 @@ module "agentcore_gateway" {
       description  = "AWS Pricing MCP tools for real-time service pricing queries"
       lambda_arn   = module.mcp_pricing.function_arn
       tool_schemas = local.pricing_tools
+    },
+    {
+      name         = "billing-mcp"
+      description  = "AWS Billing & Cost Management MCP tools"
+      lambda_arn   = module.mcp_billing.function_arn
+      tool_schemas = local.billing_tools
+    },
+    {
+      name         = "aws-docs-mcp"
+      description  = "AWS Documentation search and reading tools"
+      lambda_arn   = module.mcp_aws_docs.function_arn
+      tool_schemas = local.aws_docs_tools
+    },
+  ], var.enable_wa_security ? [
+    {
+      name         = "wa-security-mcp"
+      description  = "Well-Architected Security Assessment MCP tools"
+      lambda_arn   = module.mcp_wa_security[0].function_arn
+      tool_schemas = local.wa_security_tools
     }
-  ]
+  ] : [])
 
   tags = local.common_tags
 
@@ -408,6 +535,8 @@ module "agentcore_gateway" {
     module.mcp_cost_explorer,
     module.mcp_athena,
     module.mcp_cur_analyst,
-    module.mcp_pricing
+    module.mcp_pricing,
+    module.mcp_billing,
+    module.mcp_aws_docs,
   ]
 }

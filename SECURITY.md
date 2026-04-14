@@ -41,6 +41,9 @@ Cada componente tiene un rol IAM dedicado siguiendo principios de mínimo privil
 | Athena MCP | `{project}-athena-mcp-role` | athena:* (12 acciones), s3:* (limitado a buckets CUR + resultados Athena), glue:Get* (6 acciones), CloudWatch Logs |
 | CUR Analyst MCP | `{project}-cur-analyst-mcp-role` | ce:Get* (8 acciones), athena:* (4 acciones), s3:* (limitado al bucket CUR), glue:Get* (6 acciones), CloudWatch Logs |
 | Pricing MCP | `{project}-pricing-mcp-role` | pricing:* (5 acciones), CloudWatch Logs |
+| Billing MCP | `{project}-billing-mcp-role` | freetier:Get*, budgets:View*, ce:Get* (anomalías, RI/SP), sts:GetCallerIdentity, CloudWatch Logs |
+| AWS Docs MCP | `{project}-aws-docs-mcp-role` | Sin permisos AWS (solo HTTP), CloudWatch Logs |
+| WA Security MCP (opcional) | `{project}-wa-security-mcp-role` | guardduty:List*, securityhub:Describe*/Get*, inspector2:List*, access-analyzer:List*, config:List*/Describe*, CloudWatch Logs |
 | Rol de Cuenta de Gestión | `{project}-management-role` | ce:Get*, athena:*, s3:* (solo bucket CUR), glue:Get* |
 
 ### Seguridad entre Cuentas (Cross-Account)
@@ -96,6 +99,8 @@ Varias políticas IAM utilizan `"*"` como recurso. Estas son limitaciones del se
 | Amazon Athena | athena:StartQueryExecution, athena:GetQueryExecution, athena:GetQueryResults, etc. | Las APIs de Athena no soportan permisos a nivel de recurso para la mayoría de las operaciones de lectura |
 | AWS Glue | glue:GetDatabase, glue:GetDatabases, glue:GetTable, glue:GetTables, glue:GetPartition, glue:GetPartitions | Las APIs de lectura del catálogo de AWS Glue no soportan permisos a nivel de recurso |
 | AWS Pricing | pricing:DescribeServices, pricing:GetAttributeValues, pricing:GetProducts, pricing:ListPriceLists, pricing:GetPriceListFileUrl | Las APIs de Pricing no soportan permisos a nivel de recurso ([documentación de AWS](https://docs.aws.amazon.com/service-authorization/latest/reference/list_awspricelist.html)) |
+| AWS Billing (Budgets, Free Tier, CE anomalías/RI/SP) | freetier:Get*, budgets:ViewBudget, budgets:DescribeBudget*, ce:GetAnomalies, ce:GetReservationCoverage, ce:GetReservationUtilization, ce:GetSavingsPlansCoverage, ce:GetSavingsPlansUtilization, ce:GetReservationPurchaseRecommendation, ce:GetCostCategories | Las APIs de Billing/CE no soportan permisos a nivel de recurso |
+| AWS Security (WA Security MCP) | guardduty:List*, securityhub:Describe*, securityhub:Get*, inspector2:List*, access-analyzer:List*, config:List*, config:Describe* | Las APIs de seguridad de solo lectura no soportan permisos a nivel de recurso para operaciones List/Describe |
 
 Los permisos de S3 para la Lambda de CUR Analyst están limitados al ARN específico del bucket CUR (`arn:aws:s3:::{cur_bucket_name}` y `arn:aws:s3:::{cur_bucket_name}/*`).
 
