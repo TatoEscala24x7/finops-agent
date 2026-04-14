@@ -1,91 +1,144 @@
-# MCP Tools Reference
+# Referencia de Herramientas MCP
 
-All available MCP tools organized by Gateway target.
+Este documento describe las 22 herramientas MCP disponibles en el AWS FinOps Agent, organizadas por destino del Gateway. Cada destino es una función Lambda independiente con su propio rol IAM y permisos específicos.
 
-## AWS API MCP Server (via lambda-proxy)
+**¿Cómo elegir la herramienta correcta?**
+- Para consultas rápidas de costos actuales → use **Cost Explorer MCP**
+- Para análisis profundo con SQL sobre datos de facturación → use **Athena MCP**
+- Para informes mensuales completos con un solo comando → use **CUR Analyst MCP**
+- Para conocer precios públicos de servicios AWS antes de aprovisionar → use **Pricing MCP**
+- Para operaciones AWS no cubiertas por las herramientas especializadas → use **AWS API MCP**
+
+## AWS API MCP Server (vía lambda-proxy)
 
 **Target Name**: `<project_name>-lambda-target`
 
-The `lambda-proxy` Lambda forwards MCP requests to the **AgentCore Runtime** which hosts the `aws-api-mcp-server` container from AWS Marketplace.
+La Lambda `lambda-proxy` reenvía las solicitudes MCP al **AgentCore Runtime**, que aloja el contenedor `aws-api-mcp-server` del AWS Marketplace.
 
-| Tool | Description |
+| Tool | Descripción |
 |------|-------------|
-| `call_aws` | Execute AWS CLI commands |
-| `suggest_aws_commands` | Get AWS CLI command suggestions |
+| `call_aws` | Ejecutar comandos de AWS CLI |
+| `suggest_aws_commands` | Obtener sugerencias de comandos de AWS CLI |
 
 ## Cost Explorer MCP
 
 **Target Name**: `cost-explorer-mcp`
 
-Lambda implementing MCP protocol for AWS Cost Explorer API.
+Lambda que implementa el protocolo MCP para la API de AWS Cost Explorer.
 
-| Tool | Description |
+| Tool | Descripción |
 |------|-------------|
-| `get_today_date` | Get current date for time period calculations |
-| `get_dimension_values` | Get available values for a dimension (SERVICE, REGION, etc.) |
-| `get_tag_values` | Get available values for a tag key |
-| `get_cost_and_usage` | Retrieve cost and usage data with filtering/grouping |
-| `get_cost_and_usage_comparisons` | Compare costs between two time periods |
-| `get_cost_forecast` | Generate cost forecasts |
+| `get_today_date` | Obtener la fecha actual para cálculos de períodos de tiempo |
+| `get_dimension_values` | Obtener los valores disponibles para una dimensión (SERVICE, REGION, etc.) |
+| `get_tag_values` | Obtener los valores disponibles para una clave de etiqueta |
+| `get_cost_and_usage` | Recuperar datos de costos y uso con filtrado/agrupación |
+| `get_cost_and_usage_comparisons` | Comparar costos entre dos períodos de tiempo |
+| `get_cost_forecast` | Generar pronósticos de costos |
 
 ## Athena MCP
 
 **Target Name**: `athena-mcp`
 
-Lambda implementing MCP protocol for AWS Athena queries.
+Lambda que implementa el protocolo MCP para consultas de AWS Athena.
 
-| Tool | Description |
+| Tool | Descripción |
 |------|-------------|
-| `start_query_execution` | Start an Athena SQL query |
-| `get_query_execution` | Get status and details of a query |
-| `get_query_results` | Get results of a completed query |
-| `list_query_executions` | List recent query executions |
-| `list_databases` | List databases in a data catalog |
-| `list_tables` | List tables in a database |
-| `get_table_metadata` | Get detailed table metadata |
-| `stop_query_execution` | Cancel a running query |
+| `start_query_execution` | Iniciar una consulta SQL en Athena |
+| `get_query_execution` | Obtener el estado y los detalles de una consulta |
+| `get_query_results` | Obtener los resultados de una consulta completada |
+| `list_query_executions` | Listar las ejecuciones de consultas recientes |
+| `list_databases` | Listar las bases de datos en un catálogo de datos |
+| `list_tables` | Listar las tablas en una base de datos |
+| `get_table_metadata` | Obtener los metadatos detallados de una tabla |
+| `stop_query_execution` | Cancelar una consulta en ejecución |
 
 ## CUR Analyst MCP
 
 **Target Name**: `cur-analyst-mcp`
 
-Lambda implementing MCP protocol for comprehensive cost analysis combining Cost Explorer API and Athena CUR 2.0 queries.
+Lambda que implementa el protocolo MCP para análisis integral de costos combinando la API de Cost Explorer y consultas Athena CUR 2.0.
 
-| Tool | Description |
+Esta es la herramienta más potente para profesionales FinOps que necesitan generar informes mensuales completos. Con una sola invocación, ejecuta 20 consultas automáticas que cubren tendencias, desglose por servicio/cuenta/región, Savings Plans, Reserved Instances y pronósticos.
+
+| Tool | Descripción |
 |------|-------------|
-| `analyze_cur` | Execute comprehensive cost analysis for monthly reports |
+| `analyze_cur` | Ejecutar un análisis integral de costos para informes mensuales |
 
-### analyze_cur Parameters
+### Parámetros de analyze_cur
 
 ```json
 {}
 ```
-Uses current month vs previous month (default).
+Utiliza el mes actual vs. el mes anterior (por defecto).
 
 ```json
 {"report_month": "2024-12", "compare_month": "2024-11"}
 ```
-Specify months explicitly.
+Especificar los meses de forma explícita.
 
-### What analyze_cur Returns
+### Qué devuelve analyze_cur
 
-**Cost Explorer API (5 queries):**
-- Monthly trends by account (6 months)
-- Monthly trends by service (6 months)
-- Current month by account/service/region
+**API de Cost Explorer (5 consultas):**
+- Tendencias mensuales por cuenta (6 meses)
+- Tendencias mensuales por servicio (6 meses)
+- Mes actual por cuenta/servicio/región
 
-**Savings & RI API (5 queries):**
-- Savings Plans coverage and utilization (6 months)
-- Reserved Instance coverage and utilization (6 months)
-- Cost forecast
+**API de Savings y RI (5 consultas):**
+- Cobertura y utilización de Savings Plans (6 meses)
+- Cobertura y utilización de Reserved Instances (6 meses)
+- Pronóstico de costos
 
-**Athena CUR 2.0 (10 queries):**
-- Monthly totals, service by account, top services
-- Region/account breakdown, charge types
-- Daily trends, usage types, purchase options
-- RI/SP savings, instance types
+**Athena CUR 2.0 (10 consultas):**
+- Totales mensuales, servicio por cuenta, servicios principales
+- Desglose por región/cuenta, tipos de cargo
+- Tendencias diarias, tipos de uso, opciones de compra
+- Ahorros de RI/SP, tipos de instancia
 
-Results are aggregated and optimized for Gateway response size limits.
+Los resultados se agregan y optimizan para los límites de tamaño de respuesta del Gateway.
+
+---
+
+## Pricing MCP
+
+**Target Name**: `pricing-mcp`
+
+Lambda que implementa el protocolo MCP para la API de AWS Pricing, proporcionando acceso a datos de precios en tiempo real.
+
+| Tool | Descripción |
+|------|-------------|
+| `get_pricing_service_codes` | Listar los códigos de servicio AWS disponibles en la API de Price List |
+| `get_pricing_service_attributes` | Obtener los atributos filtrables disponibles para un servicio |
+| `get_pricing_attribute_values` | Obtener los valores válidos para un atributo de filtro de precios |
+| `get_pricing` | Obtener información detallada de precios con filtros opcionales |
+| `get_price_list_urls` | Obtener URLs de descarga para archivos de datos de precios en lote |
+
+### Flujo de Trabajo Recomendado
+
+La API de Pricing requiere un flujo de descubrimiento progresivo. No es posible consultar precios sin conocer primero los códigos de servicio y los valores válidos de los filtros.
+
+```
+1. get_pricing_service_codes          → Descubrir el código del servicio (ej: "AmazonEC2")
+2. get_pricing_service_attributes     → Ver dimensiones filtrables (ej: "instanceType", "location")
+3. get_pricing_attribute_values       → Obtener valores válidos (ej: "m5.large", "t3.micro")
+4. get_pricing                        → Consultar precios con filtros específicos
+```
+
+**Ejemplo práctico:** Para conocer el precio On-Demand de una instancia EC2 m5.large en us-east-1:
+```json
+{
+  "service_code": "AmazonEC2",
+  "region": "us-east-1",
+  "filters": [
+    {"Field": "instanceType", "Type": "TERM_MATCH", "Value": "m5.large"},
+    {"Field": "tenancy", "Type": "TERM_MATCH", "Value": "Shared"},
+    {"Field": "operatingSystem", "Type": "TERM_MATCH", "Value": "Linux"},
+    {"Field": "preInstalledSw", "Type": "TERM_MATCH", "Value": "NA"},
+    {"Field": "capacitystatus", "Type": "TERM_MATCH", "Value": "Used"}
+  ]
+}
+```
+
+**Nota importante:** La API de Pricing solo está disponible en las regiones `us-east-1` y `ap-south-1`. La Lambda se conecta automáticamente a `us-east-1` independientemente de la región de despliegue. Todas las llamadas a la API de Pricing son gratuitas.
 
 ---
 
@@ -93,23 +146,24 @@ Results are aggregated and optimized for Gateway response size limits.
 
 **Target Name**: `test-mcp`
 
-Dummy Lambda for Gateway verification. Not intended for production use.
+Lambda de prueba para verificación del Gateway. No está destinada para uso en producción.
 
-| Tool | Description |
+| Tool | Descripción |
 |------|-------------|
-| `hello` | Returns a greeting message |
-| `echo` | Echoes back the provided message |
+| `hello` | Devuelve un mensaje de saludo |
+| `echo` | Devuelve el mensaje proporcionado |
 
 ---
 
-## Tool Count Summary
+## Resumen de Cantidad de Herramientas
 
-| Target | Tools |
+| Target | Herramientas |
 |--------|-------|
 | lambda-proxy (aws-api-mcp-server) | 2 |
 | cost-explorer-mcp | 6 |
 | athena-mcp | 8 |
 | cur-analyst-mcp | 1 |
-| **Total** | **17** |
+| pricing-mcp | 5 |
+| **Total** | **22** |
 
-(Excludes test-mcp dummy tools)
+(Excluye las herramientas dummy de test-mcp)

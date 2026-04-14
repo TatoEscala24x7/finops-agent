@@ -1,8 +1,8 @@
-# n8n Integration - Cross-Account Lambda Invocation
+# Integración con n8n - Invocación de Lambda entre cuentas
 
-Invoke the `cur-analyst-mcp` Lambda from an n8n workflow running in a different AWS account.
+Invoca la Lambda `cur-analyst-mcp` desde un flujo de trabajo de n8n que se ejecuta en una cuenta de AWS diferente.
 
-## Architecture
+## Arquitectura
 
 ```
 n8n Account                             Lambda Account (this deployment)
@@ -17,11 +17,11 @@ n8n Account                             Lambda Account (this deployment)
                                        └─────────────────────────────────────┘
 ```
 
-## Setup
+## Configuración
 
-### 1. Configure .env (Required)
+### 1. Configurar .env (Obligatorio)
 
-Add your n8n AWS account ID to `terraform/config/.env`:
+Agrega el ID de tu cuenta de AWS de n8n a `terraform/config/.env`:
 
 ```bash
 # n8n Cross-Account Configuration
@@ -29,15 +29,15 @@ Add your n8n AWS account ID to `terraform/config/.env`:
 TF_VAR_n8n_cross_account_id=123456789012
 ```
 
-> **Important:** This variable must be set in `.env` for the Makefile to pass it to Terraform. Without it, the n8n cross-account IAM role will not be created (or will be destroyed if it exists).
+> **Importante:** Esta variable debe estar configurada en `.env` para que el Makefile la pase a Terraform. Sin ella, el rol IAM de n8n para acceso entre cuentas no se creará (o se destruirá si ya existe).
 
-### 2. Deploy
+### 2. Desplegar
 
 ```bash
 make init && make deploy
 ```
 
-### 3. Get n8n Credentials
+### 3. Obtener las credenciales de n8n
 
 ```bash
 cd terraform
@@ -46,7 +46,7 @@ terraform output -raw n8n_external_id
 terraform output n8n_cur_analyst_lambda_arn
 ```
 
-### 4. Create IAM User in n8n Account
+### 4. Crear un usuario IAM en la cuenta de n8n
 
 ```bash
 AWS_PROFILE=dev aws iam create-user --user-name n8n-lambda-invoker
@@ -66,40 +66,40 @@ AWS_PROFILE=dev aws iam put-user-policy \
 AWS_PROFILE=dev aws iam create-access-key --user-name n8n-lambda-invoker
 ```
 
-### 5. Configure n8n
+### 5. Configurar n8n
 
-**AWS Credentials** (Settings → Credentials → AWS):
+**Credenciales de AWS** (Settings → Credentials → AWS):
 
-| Field | Value |
+| Campo | Valor |
 |-------|-------|
-| Access Key ID | From step 4 |
-| Secret Access Key | From step 4 |
+| Access Key ID | Del paso 4 |
+| Secret Access Key | Del paso 4 |
 | Region | `us-east-1` |
 | Role ARN | `terraform output n8n_role_arn` |
 | External ID | `terraform output -raw n8n_external_id` |
 
-**AWS Lambda Node**:
+**Nodo AWS Lambda**:
 
-| Field | Value |
+| Campo | Valor |
 |-------|-------|
 | Function | `terraform output n8n_cur_analyst_lambda_arn` |
 | Invocation Type | `Wait for Results` |
 | JSON Input | `{}` |
 
-## JSON Input
+## Entrada JSON
 
 ```json
 {}
 ```
-Uses current month vs previous month.
+Usa el mes actual comparado con el mes anterior.
 
 ```json
 {"report_month": "2024-12", "compare_month": "2024-11"}
 ```
-Specify months explicitly.
+Especifica los meses de forma explícita.
 
-## Notes
+## Notas
 
-- Lambda timeout: up to **5 minutes**
-- `DataUnavailableException` errors are normal (no Savings Plans/RIs)
-- Config file: `terraform/n8n-cross-account.tf`
+- Tiempo de espera de Lambda: hasta **5 minutos**
+- Los errores `DataUnavailableException` son normales (sin Savings Plans/RIs)
+- Archivo de configuración: `terraform/n8n-cross-account.tf`

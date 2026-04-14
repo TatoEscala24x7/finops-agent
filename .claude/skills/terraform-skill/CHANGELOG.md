@@ -47,4 +47,3 @@ Users must reinstall:
   /plugin marketplace add antonbabenko/terraform-skill
 
 
-

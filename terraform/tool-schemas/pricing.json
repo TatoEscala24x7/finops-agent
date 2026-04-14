@@ -1,0 +1,115 @@
+[
+  {
+    "name": "get_pricing_service_codes",
+    "description": "List AWS service codes available in the Price List API. Use this as the starting point to discover which services have pricing data. Returns codes like 'AmazonEC2', 'AmazonS3', 'AWSLambda'.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "filter": {
+          "type": "string",
+          "description": "Optional case-insensitive regex pattern to filter service codes (e.g., 'bedrock' matches 'AmazonBedrock')"
+        }
+      }
+    }
+  },
+  {
+    "name": "get_pricing_service_attributes",
+    "description": "Get filterable attributes available for an AWS service in the Pricing API. Use after get_pricing_service_codes() to discover what filters you can apply (e.g., instanceType, location, storageClass).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "service_code": {
+          "type": "string",
+          "description": "AWS service code (e.g., 'AmazonEC2', 'AmazonRDS', 'AWSLambda')"
+        },
+        "filter": {
+          "type": "string",
+          "description": "Optional case-insensitive regex pattern to filter attribute names (e.g., 'instance' matches 'instanceType')"
+        }
+      },
+      "required": ["service_code"]
+    }
+  },
+  {
+    "name": "get_pricing_attribute_values",
+    "description": "Get valid values for a specific pricing filter attribute of an AWS service. Use after get_pricing_service_attributes() to discover valid filter values before querying pricing.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "service_code": {
+          "type": "string",
+          "description": "AWS service code (e.g., 'AmazonEC2', 'AmazonS3')"
+        },
+        "attribute_name": {
+          "type": "string",
+          "description": "Attribute name from get_pricing_service_attributes() (e.g., 'instanceType', 'location')"
+        },
+        "filter": {
+          "type": "string",
+          "description": "Optional case-insensitive regex pattern to filter values (e.g., 't3' to find t3 instance types)"
+        }
+      },
+      "required": ["service_code", "attribute_name"]
+    }
+  },
+  {
+    "name": "get_pricing",
+    "description": "Get detailed pricing information from AWS Price List API with optional filters. Follow the discovery workflow: get_pricing_service_codes -> get_pricing_service_attributes -> get_pricing_attribute_values -> get_pricing.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "service_code": {
+          "type": "string",
+          "description": "AWS service code (e.g., 'AmazonEC2', 'AmazonS3', 'AmazonES')"
+        },
+        "region": {
+          "type": "string",
+          "description": "AWS region (e.g., 'us-east-1'). Omit for global services like DataTransfer."
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "Field": { "type": "string" },
+              "Type": { "type": "string" },
+              "Value": { "type": "string" }
+            }
+          },
+          "description": "List of filter objects with Field, Type (TERM_MATCH), and Value"
+        },
+        "max_results": {
+          "type": "integer",
+          "description": "Maximum results per page (1-100, default: 100)"
+        },
+        "next_token": {
+          "type": "string",
+          "description": "Pagination token from previous response"
+        }
+      },
+      "required": ["service_code"]
+    }
+  },
+  {
+    "name": "get_price_list_urls",
+    "description": "Get download URLs for bulk pricing data files in CSV and JSON formats. Use for historical pricing analysis or bulk data processing.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "service_code": {
+          "type": "string",
+          "description": "AWS service code (e.g., 'AmazonEC2', 'AmazonS3')"
+        },
+        "region": {
+          "type": "string",
+          "description": "AWS region (e.g., 'us-east-1', 'eu-west-1')"
+        },
+        "effective_date": {
+          "type": "string",
+          "description": "Effective date in 'YYYY-MM-DD HH:MM' format (default: current timestamp)"
+        }
+      },
+      "required": ["service_code", "region"]
+    }
+  }
+]

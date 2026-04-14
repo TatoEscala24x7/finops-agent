@@ -26,6 +26,7 @@ locals {
   cost_explorer_tools = jsondecode(file("${path.module}/tool-schemas/cost_explorer.json"))
   athena_tools        = jsondecode(file("${path.module}/tool-schemas/athena.json"))
   cur_analyst_tools   = jsondecode(file("${path.module}/tool-schemas/cur_analyst.json"))
+  pricing_tools       = jsondecode(file("${path.module}/tool-schemas/pricing.json"))
 }
 
 # -----------------------------------------------------------------------------
@@ -41,6 +42,7 @@ module "vpc" {
 
   tags = local.common_tags
 }
+
 
 # -----------------------------------------------------------------------------
 # Module 1: AgentCore Runtime (MCP Server)
@@ -313,6 +315,42 @@ module "mcp_cur_analyst" {
   tags = local.common_tags
 }
 
+# Pricing MCP Lambda - AWS Pricing API tools
+module "mcp_pricing" {
+  source = "./modules/mcp-lambda"
+
+  project_name        = var.project_name
+  server_name         = "pricing"
+  description         = "AWS Pricing MCP tools for querying real-time service pricing data"
+  source_file         = "${path.module}/../src/lambda/mcp_servers/pricing/lambda_function.py"
+  aws_region          = var.aws_region
+  timeout             = 30
+  memory_size         = 256
+  gateway_arn_pattern = local.gateway_arn_pattern
+
+  iam_policy_statements = [
+    {
+      actions = [
+        "pricing:DescribeServices",
+        "pricing:GetAttributeValues",
+        "pricing:GetProducts",
+        "pricing:ListPriceLists",
+        "pricing:GetPriceListFileUrl"
+      ]
+      resources = ["*"]
+    }
+  ]
+
+  # Security
+  subnet_ids                     = var.enable_vpc ? module.vpc[0].private_subnet_ids : []
+  security_group_ids             = var.enable_vpc ? [module.vpc[0].lambda_security_group_id] : []
+  reserved_concurrent_executions = var.lambda_reserved_concurrent_executions
+  log_retention_in_days          = var.log_retention_in_days
+  lambda_kms_key_arn             = var.lambda_kms_key_arn
+
+  tags = local.common_tags
+}
+
 # -----------------------------------------------------------------------------
 # Module 4: AgentCore Gateway
 # -----------------------------------------------------------------------------
@@ -353,6 +391,12 @@ module "agentcore_gateway" {
       description  = "CUR Data Analyst MCP tools (analyze_cur)"
       lambda_arn   = module.mcp_cur_analyst.function_arn
       tool_schemas = local.cur_analyst_tools
+    },
+    {
+      name         = "pricing-mcp"
+      description  = "AWS Pricing MCP tools for real-time service pricing queries"
+      lambda_arn   = module.mcp_pricing.function_arn
+      tool_schemas = local.pricing_tools
     }
   ]
 
@@ -363,6 +407,7 @@ module "agentcore_gateway" {
     module.mcp_test,
     module.mcp_cost_explorer,
     module.mcp_athena,
-    module.mcp_cur_analyst
+    module.mcp_cur_analyst,
+    module.mcp_pricing
   ]
 }

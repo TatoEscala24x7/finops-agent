@@ -1,188 +1,196 @@
-# Security
+# Seguridad
 
-## Overview
+## Descripción General
 
-The AWS FinOps Agent is an MCP (Model Context Protocol) gateway for Cloud Financial Management (CFM) that accesses AWS Cost Explorer, Amazon Athena, and related services. It deploys on Amazon Bedrock AgentCore. This document describes the security controls, shared responsibilities, and design decisions.
+El AWS FinOps Agent es un gateway MCP (Model Context Protocol) para la Gestión Financiera en la Nube (CFM) que accede a AWS Cost Explorer, Amazon Athena y servicios relacionados. Se despliega en Amazon Bedrock AgentCore. Este documento describe los controles de seguridad, las responsabilidades compartidas y las decisiones de diseño.
 
-## Shared Responsibility Model
+Este documento está dirigido a equipos de seguridad, arquitectos y cualquier persona que necesite evaluar los controles de seguridad antes de aprobar el despliegue en su organización. Para una visión general del proyecto, consulte el [README](README.md).
 
-| Responsibility | Project Provides | Deployer Must Configure |
-|---------------|-----------------|------------------------|
-| **Authentication** | CUSTOM_JWT gateway integration | OIDC identity provider, client credentials |
-| **Network** | VPC module with private subnets, VPC endpoints, security groups | Enable VPC (`enable_vpc = true`), review CIDR ranges |
-| **Encryption** | KMS variable support for Lambda env vars and CloudWatch Logs | Provide KMS key ARN if required by policy |
-| **S3 Security** | IAM policies scoped to CUR bucket | Enable SSE, Block Public Access, versioning, access logging on CUR bucket |
-| **IAM** | Least-privilege roles per Lambda function | Review IAM policies for your environment |
-| **Monitoring** | CloudWatch Logs (365-day retention), X-Ray tracing | Set up alarms, dashboards, and log analysis |
-| **Patching** | Terraform modules with pinned provider versions | Keep Terraform and providers updated |
+## Modelo de Responsabilidad Compartida
 
-## Authentication & Authorization
+| Responsabilidad | El Proyecto Proporciona | El Implementador Debe Configurar |
+|-----------------|------------------------|----------------------------------|
+| **Autenticación** | Integración de gateway CUSTOM_JWT | Proveedor de identidad OIDC, credenciales de cliente |
+| **Red** | Módulo VPC con subredes privadas, endpoints VPC, grupos de seguridad | Habilitar VPC (`enable_vpc = true`), revisar rangos CIDR |
+| **Cifrado** | Soporte de variables KMS para variables de entorno Lambda y CloudWatch Logs | Proporcionar ARN de clave KMS si lo requiere la política |
+| **Seguridad S3** | Políticas IAM limitadas al bucket CUR | Habilitar SSE, Block Public Access, versionado y registro de acceso en el bucket CUR |
+| **IAM** | Roles de mínimo privilegio (least-privilege) por función Lambda | Revisar las políticas IAM para su entorno |
+| **Monitoreo** | CloudWatch Logs (retención de 365 días), trazado X-Ray | Configurar alarmas, paneles y análisis de logs |
+| **Parches** | Módulos Terraform con versiones de proveedor fijadas | Mantener Terraform y los proveedores actualizados |
 
-### Gateway Authentication
+## Autenticación y Autorización
 
-AgentCore Gateway supports three authentication modes:
+### Autenticación del Gateway
 
-- **CUSTOM_JWT** (recommended): Validates JWT tokens from an OIDC-compliant identity provider. Configure `jwt_discovery_url` and `jwt_allowed_audiences` in your tfvars.
-- **AWS_IAM**: Uses SigV4 request signing. Suitable for programmatic access from AWS services.
-- **NONE**: No authentication. Use only for local testing.
+AgentCore Gateway soporta tres modos de autenticación:
 
-### IAM Role Design
+- **CUSTOM_JWT** (recomendado): Valida tokens JWT de un proveedor de identidad compatible con OIDC. Configure `jwt_discovery_url` y `jwt_allowed_audiences` en su archivo tfvars.
+- **AWS_IAM**: Utiliza firma de solicitudes SigV4. Adecuado para acceso programático desde servicios AWS.
+- **NONE**: Sin autenticación. Usar solo para pruebas locales.
 
-Each component has a dedicated IAM role following least-privilege principles:
+### Diseño de Roles IAM
 
-| Component | Role | Permissions |
-|-----------|------|-------------|
+Cada componente tiene un rol IAM dedicado siguiendo principios de mínimo privilegio (least-privilege):
+
+
+| Componente | Rol | Permisos |
+|------------|-----|----------|
 | AgentCore Runtime | `{project}-runtime-role` | ReadOnlyAccess (configurable), X-Ray, CloudWatch Logs |
-| Lambda Proxy | `{project}-lambda-role` | InvokeAgentRuntime (scoped to runtime ARN), X-Ray, CloudWatch Logs |
-| Cost Explorer MCP | `{project}-cost-explorer-mcp-role` | ce:Get* (4 actions), CloudWatch Logs |
-| Athena MCP | `{project}-athena-mcp-role` | athena:* (12 actions), s3:* (scoped to CUR + Athena results buckets), glue:Get* (6 actions), CloudWatch Logs |
-| CUR Analyst MCP | `{project}-cur-analyst-mcp-role` | ce:Get* (8 actions), athena:* (4 actions), s3:* (scoped to CUR bucket), glue:Get* (6 actions), CloudWatch Logs |
-| Management Account Role | `{project}-management-role` | ce:Get*, athena:*, s3:* (CUR bucket only), glue:Get* |
+| Lambda Proxy | `{project}-lambda-role` | InvokeAgentRuntime (limitado al ARN del runtime), X-Ray, CloudWatch Logs |
+| Cost Explorer MCP | `{project}-cost-explorer-mcp-role` | ce:Get* (4 acciones), CloudWatch Logs |
+| Athena MCP | `{project}-athena-mcp-role` | athena:* (12 acciones), s3:* (limitado a buckets CUR + resultados Athena), glue:Get* (6 acciones), CloudWatch Logs |
+| CUR Analyst MCP | `{project}-cur-analyst-mcp-role` | ce:Get* (8 acciones), athena:* (4 acciones), s3:* (limitado al bucket CUR), glue:Get* (6 acciones), CloudWatch Logs |
+| Pricing MCP | `{project}-pricing-mcp-role` | pricing:* (5 acciones), CloudWatch Logs |
+| Rol de Cuenta de Gestión | `{project}-management-role` | ce:Get*, athena:*, s3:* (solo bucket CUR), glue:Get* |
 
-### Cross-Account Security
+### Seguridad entre Cuentas (Cross-Account)
 
-Cross-account access uses STS AssumeRole with:
-- **External ID**: Auto-generated random value stored in Terraform state, preventing confused deputy attacks
-- **Trust Policy**: Restricted to the data collection account ID only
-- **Session Duration**: 1-hour maximum
+El acceso entre cuentas utiliza STS AssumeRole con:
+- **External ID**: Valor aleatorio generado automáticamente almacenado en el estado de Terraform, previniendo ataques de tipo confused deputy
+- **Política de Confianza (Trust Policy)**: Restringida únicamente al ID de la cuenta de recopilación de datos
+- **Duración de Sesión**: Máximo de 1 hora
 
-## Encryption
+## Cifrado
 
-### At Rest
+### En Reposo
 
-- **Lambda Environment Variables**: Encrypted with AWS managed keys by default. Configure `lambda_kms_key_arn` for customer-managed KMS encryption.
-- **CloudWatch Logs**: Optionally encrypted with KMS via `log_group_kms_key_arn` module variable.
-- **S3 (CUR Bucket)**: Deployer responsibility. Enable SSE-S3 or SSE-KMS on your CUR bucket.
-- **Terraform State**: Contains sensitive values (External ID). Store in an encrypted S3 backend with restricted access.
+- **Variables de Entorno Lambda**: Cifradas con claves administradas por AWS de forma predeterminada. Configure `lambda_kms_key_arn` para cifrado con claves KMS administradas por el cliente.
+- **CloudWatch Logs**: Opcionalmente cifrado con KMS mediante la variable de módulo `log_group_kms_key_arn`.
+- **S3 (Bucket CUR)**: Responsabilidad del implementador. Habilite SSE-S3 o SSE-KMS en su bucket CUR.
+- **Estado de Terraform**: Contiene valores sensibles (External ID). Almacene en un backend S3 cifrado con acceso restringido.
 
-### Key Management
+### Gestión de Claves
 
-- Customer-managed KMS keys are optional. If provided via `lambda_kms_key_arn`, the deployer is responsible for key policy configuration, rotation, and access control.
-- AWS managed keys (default) handle rotation automatically.
-- KMS key ARNs are passed through Terraform variables — review key policies before deployment to ensure they grant appropriate access.
+- Las claves KMS administradas por el cliente son opcionales. Si se proporcionan mediante `lambda_kms_key_arn`, el implementador es responsable de la configuración de la política de claves, la rotación y el control de acceso.
+- Las claves administradas por AWS (predeterminadas) gestionan la rotación automáticamente.
+- Los ARN de claves KMS se pasan a través de variables de Terraform — revise las políticas de claves antes del despliegue para asegurar que otorgan el acceso apropiado.
 
-### In Transit
+### En Tránsito
 
-- All AWS API calls use TLS 1.2+.
-- When VPC mode is enabled, traffic routes through VPC endpoints (PrivateLink), without traversing the public internet.
+- Todas las llamadas a la API de AWS utilizan TLS 1.2+.
+- Cuando el modo VPC está habilitado, el tráfico se enruta a través de endpoints VPC (PrivateLink), sin atravesar la internet pública.
 
-## Network Security
+## Seguridad de Red
 
-### VPC Deployment (Optional)
+### Despliegue en VPC (Opcional)
 
-When `enable_vpc = true`:
+Cuando `enable_vpc = true`:
 
-- Lambda functions run in **private subnets** with no internet gateway or NAT gateway
-- **VPC endpoints** provide private connectivity to AWS services: S3 (gateway), STS, CloudWatch Logs, Athena, AWS Glue, Cost Explorer, Bedrock AgentCore (interface)
-- **Security groups** restrict traffic to HTTPS (port 443) only
-- **VPC Flow Logs** capture network traffic to CloudWatch Logs
-- **Default security group** denies all traffic (per [AWS VPC security guidance](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html))
+- Las funciones Lambda se ejecutan en **subredes privadas** sin internet gateway ni NAT gateway
+- Los **endpoints VPC** proporcionan conectividad privada a los servicios AWS: S3 (gateway), STS, CloudWatch Logs, Athena, AWS Glue, Cost Explorer, Bedrock AgentCore, Pricing (interface)
+- Los **grupos de seguridad** restringen el tráfico solo a HTTPS (puerto 443)
+- Los **VPC Flow Logs** capturan el tráfico de red hacia CloudWatch Logs
+- El **grupo de seguridad predeterminado** deniega todo el tráfico (según la [guía de seguridad de VPC de AWS](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html))
 
-### Without VPC
+### Sin VPC
 
-Lambda functions use AWS-managed networking. All API calls still use TLS but route through public AWS endpoints.
+Las funciones Lambda utilizan la red administrada por AWS. Todas las llamadas a la API siguen usando TLS pero se enrutan a través de endpoints públicos de AWS.
 
-## IAM Wildcard Resource Justifications
+## Justificaciones de Recursos Comodín en IAM
 
-Several IAM policies use `"*"` as the resource. These are AWS service limitations, not design choices:
+Varias políticas IAM utilizan `"*"` como recurso. Estas son limitaciones del servicio AWS, no decisiones de diseño:
 
-| Service | Actions | Why `"*"` is Required |
-|---------|---------|----------------------|
-| AWS Cost Explorer | ce:GetCostAndUsage, ce:GetDimensionValues, ce:GetTags, ce:GetCostForecast, ce:GetSavingsPlansCoverage, ce:GetSavingsPlansUtilization, ce:GetReservationCoverage, ce:GetReservationUtilization | Cost Explorer APIs do not support resource-level permissions ([AWS docs](https://docs.aws.amazon.com/service-authorization/latest/reference/list_awscostexplorerservice.html)) |
-| Amazon Athena | athena:StartQueryExecution, athena:GetQueryExecution, athena:GetQueryResults, etc. | Athena APIs do not support resource-level permissions for most read operations |
-| AWS Glue | glue:GetDatabase, glue:GetDatabases, glue:GetTable, glue:GetTables, glue:GetPartition, glue:GetPartitions | AWS Glue catalog read APIs do not support resource-level permissions |
+| Servicio | Acciones | Por qué se requiere `"*"` |
+|----------|----------|---------------------------|
+| AWS Cost Explorer | ce:GetCostAndUsage, ce:GetDimensionValues, ce:GetTags, ce:GetCostForecast, ce:GetSavingsPlansCoverage, ce:GetSavingsPlansUtilization, ce:GetReservationCoverage, ce:GetReservationUtilization | Las APIs de Cost Explorer no soportan permisos a nivel de recurso ([documentación de AWS](https://docs.aws.amazon.com/service-authorization/latest/reference/list_awscostexplorerservice.html)) |
+| Amazon Athena | athena:StartQueryExecution, athena:GetQueryExecution, athena:GetQueryResults, etc. | Las APIs de Athena no soportan permisos a nivel de recurso para la mayoría de las operaciones de lectura |
+| AWS Glue | glue:GetDatabase, glue:GetDatabases, glue:GetTable, glue:GetTables, glue:GetPartition, glue:GetPartitions | Las APIs de lectura del catálogo de AWS Glue no soportan permisos a nivel de recurso |
+| AWS Pricing | pricing:DescribeServices, pricing:GetAttributeValues, pricing:GetProducts, pricing:ListPriceLists, pricing:GetPriceListFileUrl | Las APIs de Pricing no soportan permisos a nivel de recurso ([documentación de AWS](https://docs.aws.amazon.com/service-authorization/latest/reference/list_awspricelist.html)) |
 
-S3 permissions for the CUR Analyst Lambda are scoped to the specific CUR bucket ARN (`arn:aws:s3:::{cur_bucket_name}` and `arn:aws:s3:::{cur_bucket_name}/*`).
+Los permisos de S3 para la Lambda de CUR Analyst están limitados al ARN específico del bucket CUR (`arn:aws:s3:::{cur_bucket_name}` y `arn:aws:s3:::{cur_bucket_name}/*`).
 
-## AI and Generative AI Security
+## Seguridad de IA e IA Generativa
 
-### Scope of AI Interaction
+### Alcance de la Interacción con IA
 
-- The agent provides **read-only financial data analysis**. No AI-generated actions modify AWS resources.
-- MCP tools execute predefined AWS API calls (Cost Explorer, Athena queries). There is no arbitrary code execution.
-- The CUR Analyst uses Amazon Bedrock with predefined SQL query templates. User-provided parameters (date ranges) are used in safe LIKE clause patterns.
+- El agente proporciona **análisis de datos financieros de solo lectura**. Ninguna acción generada por IA modifica recursos de AWS.
+- Las herramientas MCP ejecutan llamadas predefinidas a la API de AWS (Cost Explorer, consultas Athena). No hay ejecución arbitraria de código.
+- El CUR Analyst utiliza Amazon Bedrock con plantillas de consultas SQL predefinidas. Los parámetros proporcionados por el usuario (rangos de fechas) se utilizan en patrones seguros de cláusulas LIKE.
+- La Lambda de Pricing consulta únicamente datos de precios públicos de AWS a través de la API de Price List. No accede a datos específicos de la cuenta del usuario ni a información de facturación. Todas las llamadas a la API de Pricing son gratuitas y no generan costos.
 
-### Input Handling
+### Manejo de Entradas
 
-- Lambda functions validate required parameters before execution.
-- Athena queries are executed via the Athena API (not string concatenation into SQL). The API handles query parsing and execution.
-- The Athena MCP Lambda validates that SQL queries are read-only (SELECT, SHOW, DESCRIBE) and rejects DDL/DML operations (DROP, DELETE, INSERT, etc.) as defense in depth.
-- Cost Explorer parameters (dimensions, dates, granularity) are validated against allowlists before API calls.
-- CUR Analyst month parameters are validated against YYYY-MM format via regex.
-- Environment variables for database/table names come from Terraform configuration, not user input. They are validated at Lambda cold start for safe identifier patterns.
+- Las funciones Lambda validan los parámetros requeridos antes de la ejecución.
+- Las consultas Athena se ejecutan a través de la API de Athena (no mediante concatenación de cadenas en SQL). La API gestiona el análisis y la ejecución de las consultas.
+- La Lambda de Athena MCP valida que las consultas SQL sean de solo lectura (SELECT, SHOW, DESCRIBE) y rechaza operaciones DDL/DML (DROP, DELETE, INSERT, etc.) como defensa en profundidad.
+- Los parámetros de Cost Explorer (dimensiones, fechas, granularidad) se validan contra listas permitidas antes de las llamadas a la API.
+- Los parámetros de mes del CUR Analyst se validan contra el formato YYYY-MM mediante regex.
+- Las variables de entorno para nombres de bases de datos/tablas provienen de la configuración de Terraform, no de la entrada del usuario. Se validan en el arranque en frío (cold start) de Lambda para patrones de identificadores seguros.
+- Los parámetros de la Lambda de Pricing (códigos de servicio, nombres de atributos, filtros) se pasan directamente a la API de AWS Pricing, que realiza su propia validación. Los filtros de tipo regex proporcionados por el usuario se compilan con manejo de errores para prevenir patrones maliciosos.
 
-### Output Handling
+### Manejo de Salidas
 
-- Lambda functions return structured JSON responses with typed fields (amounts, dates, resource IDs).
-- Error responses include only the exception message, not stack traces or internal state.
-- Cost data responses contain only AWS billing data fields — no customer content or PII is included in outputs.
+- Las funciones Lambda devuelven respuestas JSON estructuradas con campos tipados (montos, fechas, IDs de recursos).
+- Las respuestas de error incluyen solo el mensaje de excepción, no trazas de pila ni estado interno.
+- Las respuestas de datos de costos contienen solo campos de datos de facturación de AWS — no se incluye contenido del cliente ni PII en las salidas.
 
-### Data Classification
+### Clasificación de Datos
 
-- **Cost data**: Non-PII financial data (spend amounts, service names, resource IDs). No customer content or personal data flows through the agent.
-- **Data retention**: Data processed by the agent is not used for model training. Amazon Bedrock AgentCore does not retain customer data for training purposes.
+- **Datos de costos**: Datos financieros sin PII (montos de gasto, nombres de servicios, IDs de recursos). No fluye contenido del cliente ni datos personales a través del agente.
+- **Retención de datos**: Los datos procesados por el agente no se utilizan para el entrenamiento de modelos. Amazon Bedrock AgentCore no retiene datos del cliente con fines de entrenamiento.
+- **Datos de precios**: Información pública de precios de AWS (tarifas por hora, por GB, por solicitud, etc.). Estos datos son públicos y no contienen información específica de ninguna cuenta o cliente.
 
-### Bias and Fairness
+### Sesgo y Equidad
 
-The CFM agent aggregates and presents factual AWS cost data (spend amounts, resource counts, usage metrics). It does not make subjective recommendations, score entities, or rank individuals. Cost allocation follows AWS billing data as-is, with no model-driven weighting or interpretation that could introduce bias.
+El agente CFM agrega y presenta datos factuales de costos de AWS (montos de gasto, conteos de recursos, métricas de uso). No realiza recomendaciones subjetivas, no puntúa entidades ni clasifica individuos. La asignación de costos sigue los datos de facturación de AWS tal cual, sin ponderación ni interpretación impulsada por modelos que pudiera introducir sesgo.
 
-### Third-Party Components
+### Componentes de Terceros
 
-| Component | Source | Status |
-|-----------|--------|--------|
-| aws-api-mcp-server | [AWS Marketplace](https://aws.amazon.com/marketplace/pp/prodview-lqqkwbcraxsgw) | AWS first-party; MIT No Attribution license |
-| Amazon Bedrock AgentCore | AWS Service | AWS managed service |
-| MCP Lambda functions | This repository | Custom code; see [LICENSE](LICENSE) |
+| Componente | Fuente | Estado |
+|------------|--------|--------|
+| aws-api-mcp-server | [AWS Marketplace](https://aws.amazon.com/marketplace/pp/prodview-lqqkwbcraxsgw) | Primera parte de AWS; licencia MIT No Attribution |
+| Amazon Bedrock AgentCore | Servicio AWS | Servicio administrado por AWS |
+| Funciones Lambda MCP | Este repositorio | Código personalizado; ver [LICENSE](LICENSE) |
 
-## S3 Security Requirements
+## Requisitos de Seguridad de S3
 
-The CUR S3 bucket is managed by the deployer. Recommended security configuration:
+El bucket S3 de CUR es administrado por el implementador. Configuración de seguridad recomendada:
 
-- **Block Public Access**: Enable all four Block Public Access settings
-- **Encryption**: SSE-S3 (default) or SSE-KMS
-- **Versioning**: Enable for data protection
-- **Access Logging**: Enable server access logging to a separate logging bucket
-- **Lifecycle Rules**: Configure based on your data retention requirements
-- **TLS Enforcement**: Add a bucket policy requiring `aws:SecureTransport`
+- **Block Public Access**: Habilitar las cuatro configuraciones de Block Public Access
+- **Cifrado**: SSE-S3 (predeterminado) o SSE-KMS
+- **Versionado**: Habilitar para protección de datos
+- **Registro de Acceso**: Habilitar el registro de acceso del servidor hacia un bucket de registro separado
+- **Reglas de Ciclo de Vida**: Configurar según sus requisitos de retención de datos
+- **Aplicación de TLS**: Agregar una política de bucket que requiera `aws:SecureTransport`
 
-## Logging & Monitoring
+## Registro y Monitoreo
 
-| Control | Configuration | Default |
-|---------|--------------|---------|
-| CloudWatch Log Retention | `log_retention_in_days` | 365 days |
-| X-Ray Tracing | `xray_tracing_mode` | Active |
-| Lambda Concurrency | `lambda_reserved_concurrent_executions` | 10 |
-| VPC Flow Logs | Enabled when `enable_vpc = true` | N/A |
+| Control | Configuración | Predeterminado |
+|---------|---------------|----------------|
+| Retención de CloudWatch Logs | `log_retention_in_days` | 365 días |
+| Trazado X-Ray | `xray_tracing_mode` | Active |
+| Concurrencia Lambda | `lambda_reserved_concurrent_executions` | 10 |
+| VPC Flow Logs | Habilitado cuando `enable_vpc = true` | N/A |
 
-## Security Scanning Skip Justifications
+## Justificaciones de Omisión de Escaneo de Seguridad
 
-### Checkov Skips
+### Omisiones de Checkov
 
-| Check | Resource | Justification |
-|-------|----------|---------------|
-| CKV_AWS_116 (DLQ) | All Lambda functions | Synchronous invocation by AgentCore Gateway. DLQ only applies to async invocations. |
-| CKV_AWS_272 (Code Signing) | All Lambda functions | Code packaged from local source via `archive_file`. Code signing requires a CI/CD pipeline with a signing profile. |
-| CKV_AWS_111 (IAM write without constraints) | Management account role | Cost Explorer, Athena, and AWS Glue APIs do not support resource-level permissions. Actions are read-only (Get*/List*). |
-| CKV_AWS_356 (IAM `"*"` resource) | Management account role | Same as above. AWS service limitation documented in IAM policy comments. |
+| Verificación | Recurso | Justificación |
+|--------------|---------|---------------|
+| CKV_AWS_116 (DLQ) | Todas las funciones Lambda | Invocación síncrona por AgentCore Gateway. DLQ solo aplica a invocaciones asíncronas. |
+| CKV_AWS_272 (Code Signing) | Todas las funciones Lambda | Código empaquetado desde fuente local mediante `archive_file`. La firma de código requiere un pipeline CI/CD con un perfil de firma. |
+| CKV_AWS_111 (Escritura IAM sin restricciones) | Rol de cuenta de gestión | Las APIs de Cost Explorer, Athena y AWS Glue no soportan permisos a nivel de recurso. Las acciones son de solo lectura (Get*/List*). |
+| CKV_AWS_356 (Recurso `"*"` en IAM) | Rol de cuenta de gestión | Igual que lo anterior. Limitación del servicio AWS documentada en los comentarios de la política IAM. |
 
-### Semgrep Skips
+### Omisiones de Semgrep
 
-| Rule | File | Justification |
-|------|------|---------------|
-| python.lang.best-practice.arbitrary-sleep | cur_analyst/lambda_function.py | Controlled polling loop for Athena query completion. 5-second interval with 60-iteration max (5-minute timeout). Required because Athena queries are asynchronous. |
+| Regla | Archivo | Justificación |
+|-------|---------|---------------|
+| python.lang.best-practice.arbitrary-sleep | cur_analyst/lambda_function.py | Bucle de sondeo controlado para la finalización de consultas Athena. Intervalo de 5 segundos con máximo de 60 iteraciones (tiempo de espera de 5 minutos). Requerido porque las consultas Athena son asíncronas. |
 
-## Disclaimer
+## Aviso Legal
 
-This project is sample code for demonstration and educational purposes, licensed under MIT No Attribution (see [LICENSE](LICENSE)). It is **not production-ready without review**. Before deploying to production:
+Este proyecto es código de ejemplo con fines de demostración y educación, licenciado bajo MIT No Attribution (ver [LICENSE](LICENSE)). **No está listo para producción sin revisión**. Antes de desplegar en producción:
 
-1. **IAM**: Review all IAM policies for your security requirements
-2. **Network**: Enable VPC mode (`enable_vpc = true`) for network isolation
-3. **Encryption**: Configure KMS encryption if required by your organization's policies
-4. **S3**: Ensure your CUR S3 bucket follows S3 security best practices (see [S3 Security Requirements](#s3-security-requirements))
-5. **State**: Store Terraform state in an encrypted, access-controlled S3 backend
-6. **Monitoring**: Implement CloudWatch alarms and log analysis for your deployment
-7. **Authentication**: Configure CUSTOM_JWT with your OIDC identity provider (never deploy with `NONE` in production)
+1. **IAM**: Revise todas las políticas IAM según sus requisitos de seguridad
+2. **Red**: Habilite el modo VPC (`enable_vpc = true`) para aislamiento de red
+3. **Cifrado**: Configure el cifrado KMS si lo requieren las políticas de su organización
+4. **S3**: Asegúrese de que su bucket S3 de CUR siga las mejores prácticas de seguridad de S3 (ver [Requisitos de Seguridad de S3](#requisitos-de-seguridad-de-s3))
+5. **Estado**: Almacene el estado de Terraform en un backend S3 cifrado con control de acceso
+6. **Monitoreo**: Implemente alarmas de CloudWatch y análisis de logs para su despliegue
+7. **Autenticación**: Configure CUSTOM_JWT con su proveedor de identidad OIDC (nunca despliegue con `NONE` en producción)
 
-## Reporting Security Issues
+## Reporte de Problemas de Seguridad
 
-If you discover a potential security issue, please report it via GitHub Issues or contact the repository maintainers directly. Do not create public issues for active security vulnerabilities.
+Si descubre un problema potencial de seguridad, por favor repórtelo a través de GitHub Issues o contacte directamente a los mantenedores del repositorio. No cree issues públicos para vulnerabilidades de seguridad activas.

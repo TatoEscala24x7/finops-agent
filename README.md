@@ -1,21 +1,21 @@
 # AWS FinOps Agent
 
-An MCP (Model Context Protocol)-enabled agent for Cloud Financial Management (CFM) that provides secure access to AWS Cost Explorer, Amazon Athena CUR 2.0, and AWS APIs. Deploys on Amazon Bedrock AgentCore with AWS Lambda functions and integrates with MCP clients like QuickSuite and Claude Code.
+Un agente habilitado con MCP (Model Context Protocol) para la Gestión Financiera en la Nube (CFM) que proporciona acceso seguro a AWS Cost Explorer, Amazon Athena CUR 2.0 y las APIs de AWS. Se despliega en Amazon Bedrock AgentCore con funciones AWS Lambda y se integra con clientes MCP como QuickSuite y Claude Code.
 
-## Architecture
+## Arquitectura
 
-![Architecture Diagram](docs/images/architecture-diagram.png)
+![Diagrama de Arquitectura](docs/images/architecture-diagram.png)
 
-All Gateway targets are **Lambda functions**. The `lambda-proxy` Lambda forwards requests to the Bedrock AgentCore Runtime which hosts the aws-api-mcp-server container.
+Todos los destinos del Gateway son **funciones Lambda**. La Lambda `lambda-proxy` reenvía las solicitudes al Runtime de Bedrock AgentCore que aloja el contenedor aws-api-mcp-server.
 
-## Deployment Modes
+## Modos de Despliegue
 
-The gateway supports two deployment modes, configured via `terraform/config/.env`:
+El gateway admite dos modos de despliegue, configurados mediante `terraform/config/.env`:
 
-- **Cross-account** (recommended): Gateway in a data collection account, CUR data in management/payer account. Set both `TF_VAR_aws_profile` and `TF_VAR_management_account_profile`. Best practice for AWS Organizations setups.
-- **Single-account**: Gateway and CUR data in the same account. Set `AWS_PROFILE` only. Suitable for standalone accounts or testing.
+- **Multi-cuenta** (recomendado): Gateway en una cuenta de recopilación de datos, datos CUR en la cuenta de administración/pagador. Configure tanto `TF_VAR_aws_profile` como `TF_VAR_management_account_profile`. Práctica recomendada para configuraciones de AWS Organizations.
+- **Cuenta única**: Gateway y datos CUR en la misma cuenta. Configure solo `AWS_PROFILE`. Adecuado para cuentas independientes o pruebas.
 
-Cross-account mode follows the [AWS recommended approach](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_best-practices_mgmt-acct.html) of keeping workloads out of the management account. It's the standard pattern for [AWS Cloud Intelligence Dashboards](https://docs.aws.amazon.com/guidance/latest/cloud-intelligence-dashboards/cudos-cid-kpi.html) (CUDOS, CID, KPI):
+El modo multi-cuenta sigue el [enfoque recomendado por AWS](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_best-practices_mgmt-acct.html) de mantener las cargas de trabajo fuera de la cuenta de administración. Es el patrón estándar para los [Paneles de Inteligencia en la Nube de AWS](https://docs.aws.amazon.com/guidance/latest/cloud-intelligence-dashboards/cudos-cid-kpi.html) (CUDOS, CID, KPI):
 
 ```
 Data Collection Account              Management/Payer Account
@@ -28,28 +28,30 @@ Data Collection Account              Management/Payer Account
 │  - cost-explorer-mcp    │ Assume  │  Athena/AWS Glue        │
 │  - cur-analyst-mcp      │  Role   │                         │
 │  - athena-mcp           │         │                         │
+│  - pricing-mcp          │         │                         │
 └─────────────────────────┘         └─────────────────────────┘
 ```
 
-A single `make deploy` creates resources in both accounts. For cross-account, Terraform auto-generates an [External ID](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-user_externalid.html) to secure the assumed role (stored in Terraform state).
+Un solo `make deploy` crea recursos en ambas cuentas. Para multi-cuenta, Terraform genera automáticamente un [External ID](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-user_externalid.html) para asegurar el rol asumido (almacenado en el estado de Terraform).
 
-## Prerequisites
+## Requisitos Previos
 
-1. **AWS Marketplace Subscription** - [Subscribe to aws-api-mcp-server](https://aws.amazon.com/marketplace/pp/prodview-lqqkwbcraxsgw) (free, accept terms). For cross-account deployments, subscribe from the **data collection account**.
-2. **CUR 2.0 Export** - [Create a Cost and Usage Report 2.0](https://docs.aws.amazon.com/cur/latest/userguide/cur-create.html) export to Amazon S3 with Athena integration enabled. Ensure the S3 bucket has Block Public Access enabled and server-side encryption configured.
-3. **Identity Provider (IdP)** - OIDC-compliant IdP for JWT authentication (see [Identity Provider Setup](#identity-provider-setup))
-4. **AWS CLI Profiles** - [Named profiles](https://docs.aws.amazon.com/cli/v1/userguide/cli-configure-files.html) configured for target account(s)
-5. **Tools** - Terraform >= 1.5.0, [uv](https://docs.astral.sh/uv/), tflint (optional)
+1. **Suscripción en AWS Marketplace** - [Suscríbase a aws-api-mcp-server](https://aws.amazon.com/marketplace/pp/prodview-lqqkwbcraxsgw) (gratuito, acepte los términos). Para despliegues multi-cuenta, suscríbase desde la **cuenta de recopilación de datos**.
+2. **Exportación CUR 2.0** - [Cree un Cost and Usage Report 2.0](https://docs.aws.amazon.com/cur/latest/userguide/cur-create.html) exportado a Amazon S3 con la integración de Athena habilitada. Asegúrese de que el bucket S3 tenga habilitado el Bloqueo de Acceso Público y el cifrado del lado del servidor configurado.
+3. **Proveedor de Identidad (IdP)** - IdP compatible con OIDC para autenticación JWT (consulte [Configuración del Proveedor de Identidad](#configuración-del-proveedor-de-identidad))
+4. **Perfiles de AWS CLI** - [Perfiles con nombre](https://docs.aws.amazon.com/cli/v1/userguide/cli-configure-files.html) configurados para la(s) cuenta(s) de destino
+5. **Herramientas** - Terraform >= 1.5.0, [uv](https://docs.astral.sh/uv/), tflint (opcional)
 
-## Quick Start
 
-This deploys the AWS FinOps Agent infrastructure:
-- AgentCore Gateway with JWT authentication
-- AWS Lambda functions (cost-explorer-mcp, athena-mcp, cur-analyst-mcp, lambda-proxy)
-- IAM roles and policies (including cross-account role if configured)
-- AgentCore Runtime (aws-api-mcp-server container)
+## Inicio Rápido
 
-**Not included:** QuickSuite requires manual setup after deployment. See [QuickSuite Agent Setup](docs/quicksuite-agent-setup.md).
+Esto despliega la infraestructura del AWS FinOps Agent:
+- AgentCore Gateway con autenticación JWT
+- Funciones AWS Lambda (cost-explorer-mcp, athena-mcp, cur-analyst-mcp, pricing-mcp, lambda-proxy)
+- Roles y políticas IAM (incluyendo rol multi-cuenta si está configurado)
+- AgentCore Runtime (contenedor aws-api-mcp-server)
+
+**No incluido:** QuickSuite requiere configuración manual después del despliegue. Consulte [Configuración del Agente en QuickSuite](docs/quicksuite-agent-setup.md).
 
 ```bash
 # 1. Initial setup (creates config files from examples)
@@ -67,20 +69,46 @@ make deploy   # Runs: apply-auto + update-schemas
 make output
 ```
 
-## Configuration Files
+## ¿Qué Puede Hacer Este Agente?
+
+El AWS FinOps Agent centraliza el acceso a datos financieros de la nube a través de un único gateway MCP. Dependiendo de su rol, estas son las capacidades más relevantes:
+
+**Para profesionales FinOps y analistas de costos:**
+- Consultar gastos por servicio, cuenta, región o etiqueta en tiempo real mediante Cost Explorer
+- Generar informes mensuales comparativos de costos con un solo comando (`analyze_cur`)
+- Analizar datos detallados de CUR 2.0 mediante consultas SQL en Athena
+- Consultar precios públicos de cualquier servicio AWS para planificación y estimación de costos
+
+**Para arquitectos de soluciones:**
+- Evaluar el costo de diferentes configuraciones de infraestructura consultando precios en tiempo real
+- Comparar precios entre regiones para decisiones de ubicación de cargas de trabajo
+- Acceder a datos de precios en lote (CSV/JSON) para modelado de costos offline
+
+**Para ingenieros DevOps y plataforma:**
+- Despliegue automatizado con Terraform y un solo `make deploy`
+- Autenticación JWT integrada con cualquier proveedor OIDC (Okta, Azure AD, Auth0)
+- Opción de aislamiento de red mediante VPC con 8 endpoints privados (sin NAT Gateway)
+- Integración con n8n para flujos de trabajo automatizados de FinOps
+
+**Para desarrolladores que integran clientes MCP:**
+- 22 herramientas MCP disponibles a través de un único endpoint de gateway
+- Protocolo MCP estándar compatible con QuickSuite, Claude Code y otros clientes
+- Esquemas JSON documentados para cada herramienta en `terraform/tool-schemas/`
+
+## Archivos de Configuración
 
 ### terraform/config/.env
 
-Environment variables for the Makefile and Terraform. Created from `.env.example` by `make setup`.
+Variables de entorno para el Makefile y Terraform. Creado a partir de `.env.example` mediante `make setup`.
 
-**Single-account mode** (gateway and CUR data in same account):
+**Modo cuenta única** (gateway y datos CUR en la misma cuenta):
 
 ```bash
 AWS_PROFILE=default
 AWS_REGION=us-east-1
 ```
 
-**Cross-account mode** (recommended):
+**Modo multi-cuenta** (recomendado):
 
 ```bash
 AWS_REGION=us-east-1
@@ -89,21 +117,21 @@ TF_VAR_aws_profile=data_collection             # Terraform: data collection acco
 TF_VAR_management_account_profile=root         # Terraform: management/payer account
 ```
 
-| Variable                            | Description                                                               |
-| ----------------------------------- | ------------------------------------------------------------------------- |
-| `AWS_PROFILE`                       | AWS CLI profile for Makefile scripts (update-schemas, test-lambdas)       |
-| `AWS_REGION`                        | AWS region for deployment                                                 |
-| `TF_VAR_aws_profile`                | Terraform provider profile for data collection account                    |
-| `TF_VAR_management_account_profile` | Terraform provider profile for management account (enables cross-account) |
-| `TF_VAR_n8n_cross_account_id`       | AWS account ID where n8n runs (optional)                                  |
+| Variable                            | Descripción                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------ |
+| `AWS_PROFILE`                       | Perfil de AWS CLI para scripts del Makefile (update-schemas, test-lambdas)      |
+| `AWS_REGION`                        | Región de AWS para el despliegue                                               |
+| `TF_VAR_aws_profile`                | Perfil del proveedor Terraform para la cuenta de recopilación de datos         |
+| `TF_VAR_management_account_profile` | Perfil del proveedor Terraform para la cuenta de administración (habilita multi-cuenta) |
+| `TF_VAR_n8n_cross_account_id`       | ID de la cuenta AWS donde se ejecuta n8n (opcional)                            |
 
 ### terraform/config/terraform.tfvars
 
-Terraform variables for project configuration. Created from `terraform.tfvars.example` by `make setup`.
+Variables de Terraform para la configuración del proyecto. Creado a partir de `terraform.tfvars.example` mediante `make setup`.
 
-**Required: CUR Configuration**
+**Requerido: Configuración CUR**
 
-You must configure these variables to match your CUR 2.0 export settings. Find these values in the AWS Cost and Usage Reports console or your Athena/AWS Glue setup:
+Debe configurar estas variables para que coincidan con la configuración de su exportación CUR 2.0. Encuentre estos valores en la consola de AWS Cost and Usage Reports o en su configuración de Athena/AWS Glue:
 
 ```hcl
 # CUR (Cost and Usage Report) Configuration - REQUIRED
@@ -114,22 +142,22 @@ cur_athena_output_location = ""                     # Optional: S3 path for Athe
                                                     # Defaults to s3://{cur_bucket}/athena-results/
 ```
 
-> **Important: Verify your Athena table covers all billing periods.** CUR 2.0 exports store data in Hive-style partitioned folders (e.g., `s3://{bucket}/.../data/BILLING_PERIOD=2025-12/`). Some AWS Glue Crawlers set the table location to a specific billing period instead of the parent `data/` directory, which causes Athena to only return that single month. Verify by running:
+> **Importante: Verifique que su tabla de Athena cubra todos los períodos de facturación.** Las exportaciones CUR 2.0 almacenan datos en carpetas particionadas estilo Hive (por ejemplo, `s3://{bucket}/.../data/BILLING_PERIOD=2025-12/`). Algunos AWS Glue Crawlers configuran la ubicación de la tabla a un período de facturación específico en lugar del directorio padre `data/`, lo que hace que Athena solo devuelva ese único mes. Verifique ejecutando:
 > ```sql
 > SELECT DISTINCT billing_period FROM your_database.your_table ORDER BY billing_period;
 > ```
-> If only one month appears, update the table location to the parent path:
+> Si solo aparece un mes, actualice la ubicación de la tabla a la ruta padre:
 > ```sql
 > ALTER TABLE your_database.your_table SET LOCATION 's3://your-cur-bucket/.../data/';
 > ```
 
-**Other settings:**
+**Otras configuraciones:**
 
 ```hcl
 project_name      = "finops-mcp"           # Prefix for all resources (optional)
 
-# VPC: places Lambdas in a VPC with private subnets and 7 VPC endpoints
-# (S3, STS, Logs, Athena, AWS Glue, Cost Explorer, Bedrock AgentCore)
+# VPC: places Lambdas in a VPC with private subnets and 8 VPC endpoints
+# (S3, STS, Logs, Athena, AWS Glue, Cost Explorer, Bedrock AgentCore, Pricing)
 # No NAT Gateway needed — all AWS API traffic goes through VPC endpoints
 enable_vpc        = true                   # Default: false
 # vpc_cidr        = "10.0.0.0/24"         # Default: "10.0.0.0/24"
@@ -139,73 +167,74 @@ enable_vpc        = true                   # Default: false
 # log_retention_in_days                 = 365  # Default: 365
 ```
 
-See [Configuration](docs/configuration.md) for all options.
+Consulte [Configuración](docs/configuration.md) para todas las opciones.
 
-## Identity Provider Setup
+## Configuración del Proveedor de Identidad
 
-AgentCore Gateway supports three authentication modes: `CUSTOM_JWT`, `AWS_IAM`, or `NONE`. For MCP clients like QuickSuite, you'll need `CUSTOM_JWT` with an OIDC-compliant identity provider.
+AgentCore Gateway admite tres modos de autenticación: `CUSTOM_JWT`, `AWS_IAM` o `NONE`. Para clientes MCP como QuickSuite, necesitará `CUSTOM_JWT` con un proveedor de identidad compatible con OIDC.
 
-### QuickSuite OAuth Requirements
+### Requisitos de OAuth para QuickSuite
 
-QuickSuite connects to AgentCore Gateway using OAuth. You'll need these credentials from your IdP:
+QuickSuite se conecta a AgentCore Gateway usando OAuth. Necesitará estas credenciales de su IdP:
 
-| Field             | Description                                 |
-| ----------------- | ------------------------------------------- |
-| Client ID         | OAuth application identifier                |
-| Client Secret     | OAuth application secret                    |
-| Token URL         | Endpoint to exchange credentials for tokens |
-| Authorization URL | Endpoint for user authorization             |
+| Campo             | Descripción                                            |
+| ----------------- | ------------------------------------------------------ |
+| Client ID         | Identificador de la aplicación OAuth                   |
+| Client Secret     | Secreto de la aplicación OAuth                         |
+| Token URL         | Endpoint para intercambiar credenciales por tokens     |
+| Authorization URL | Endpoint para la autorización del usuario              |
 
-### OIDC Provider Example
+### Ejemplo de Proveedor OIDC
 
-1. Register an OAuth application in your OIDC-compliant identity provider
-2. Configure OAuth grant type (e.g., Client Credentials)
-3. Note down Client ID, Client Secret, and Discovery URL
-4. Update `terraform/config/terraform.tfvars`:
+1. Registre una aplicación OAuth en su proveedor de identidad compatible con OIDC
+2. Configure el tipo de concesión OAuth (por ejemplo, Client Credentials)
+3. Anote el Client ID, Client Secret y la URL de descubrimiento
+4. Actualice `terraform/config/terraform.tfvars`:
    ```hcl
    gateway_auth_type     = "CUSTOM_JWT"
    jwt_discovery_url     = "https://your-idp.example.com/.well-known/openid-configuration"
    jwt_allowed_audiences = ["your-audience-id"]
    ```
 
-### Supported Identity Providers
+### Proveedores de Identidad Compatibles
 
-Any OIDC-compliant IdP works. Update `jwt_discovery_url` and `jwt_allowed_audiences` accordingly:
+Cualquier IdP compatible con OIDC funciona. Actualice `jwt_discovery_url` y `jwt_allowed_audiences` según corresponda:
 
 - **Okta**: `https://{domain}.okta.com/.well-known/openid-configuration`
 - **Azure AD**: `https://login.microsoftonline.com/{tenant-id}/v2.0/.well-known/openid-configuration`
 - **Auth0**: `https://{domain}.auth0.com/.well-known/openid-configuration`
 
-## MCP Client Configuration
+## Configuración del Cliente MCP
 
-After deployment, configure your MCP client (QuickSuite) to connect to the gateway. See [QuickSuite Agent Setup](docs/quicksuite-agent-setup.md) for detailed instructions.
+Después del despliegue, configure su cliente MCP (QuickSuite) para conectarse al gateway. Consulte [Configuración del Agente en QuickSuite](docs/quicksuite-agent-setup.md) para instrucciones detalladas.
 
-## Available Targets
+## Destinos Disponibles
 
-| Target                         | Description                                       |
-| ------------------------------ | ------------------------------------------------- |
-| `<project_name>-lambda-target` | AWS CLI execution (forwards to AgentCore Runtime) |
-| `cost-explorer-mcp`            | AWS Cost Explorer API (6 tools)                   |
-| `athena-mcp`                   | Athena queries (8 tools)                          |
-| `cur-analyst-mcp`              | AWS Cost Explorer + Athena CUR 2.0 (1 tool)       |
+| Target                         | Herramientas | Descripción                                                  |
+| ------------------------------ | ------------ | ------------------------------------------------------------ |
+| `<project_name>-lambda-target` | 2            | Ejecución de comandos AWS CLI a través del AgentCore Runtime (aws-api-mcp-server) |
+| `cost-explorer-mcp`            | 6            | Consultas de costos y uso en tiempo real: gastos por servicio, comparaciones entre períodos, pronósticos |
+| `athena-mcp`                   | 8            | Consultas SQL sobre datos CUR 2.0 en Amazon Athena para análisis detallado de facturación |
+| `cur-analyst-mcp`              | 1            | Informes mensuales automatizados que combinan 20 consultas de Cost Explorer y Athena CUR 2.0 |
+| `pricing-mcp`                  | 5            | Precios públicos de servicios AWS en tiempo real: catálogo de servicios, filtros por atributo, comparación entre regiones |
 
-## Documentation
+## Documentación
 
-| Guide                                                    | Description                                          |
-| -------------------------------------------------------- | ---------------------------------------------------- |
-| [Security](SECURITY.md)                                  | Security controls, shared responsibility model, IAM design, AI security (scanned with Checkov, Semgrep) |
-| [Architecture](docs/architecture.md)                     | Detailed architecture, components, project structure |
-| [MCP Tools Reference](docs/mcp-tools-reference.md)       | All 17 MCP tools by target                           |
-| [Configuration](docs/configuration.md)                   | tfvars, permissions, make commands                   |
-| [Troubleshooting](docs/troubleshooting.md)               | Debugging, logs, common issues                       |
-| [n8n Integration](docs/n8n-integration.md)               | Cross-account Lambda for CFM workflows               |
-| [QuickSuite Agent Setup](docs/quicksuite-agent-setup.md) | Configure CFM agent in QuickSuite                    |
+| Guía                                                     | Descripción                                                  |
+| -------------------------------------------------------- | ------------------------------------------------------------ |
+| [Seguridad](SECURITY.md)                                | Controles de seguridad, modelo de responsabilidad compartida, diseño IAM, seguridad de IA (escaneado con Checkov, Semgrep) |
+| [Arquitectura](docs/architecture.md)                     | Arquitectura detallada, componentes, estructura del proyecto |
+| [Referencia de Herramientas MCP](docs/mcp-tools-reference.md) | Las 22 herramientas MCP por destino                    |
+| [Configuración](docs/configuration.md)                   | tfvars, permisos, comandos make                              |
+| [Solución de Problemas](docs/troubleshooting.md)         | Depuración, registros, problemas comunes                     |
+| [Integración con n8n](docs/n8n-integration.md)           | Lambda multi-cuenta para flujos de trabajo CFM               |
+| [Configuración del Agente en QuickSuite](docs/quicksuite-agent-setup.md) | Configurar el agente CFM en QuickSuite        |
 
-## Testing
+## Pruebas
 
-The project includes an agentic evaluation suite built on [RAGAS](https://docs.ragas.io/) that validates MCP tools end-to-end through the AgentCore Gateway with JWT auth. Tests compare tool responses against direct AWS API calls (ground truth) and evaluate tool call correctness, schema quality, and FinOps data accuracy.
+El proyecto incluye un conjunto de evaluación agéntica construido sobre [RAGAS](https://docs.ragas.io/) que valida las herramientas MCP de extremo a extremo a través del AgentCore Gateway con autenticación JWT. Las pruebas comparan las respuestas de las herramientas contra llamadas directas a la API de AWS (ground truth) y evalúan la corrección de las llamadas a herramientas, la calidad del esquema y la precisión de los datos FinOps.
 
-### Test Setup
+### Configuración de Pruebas
 
 ```bash
 # 1. Deploy the stack first
@@ -218,16 +247,16 @@ make test-setup
 make test-token
 ```
 
-### Running Tests
+### Ejecución de Pruebas
 
-| Command                              | Description                                |
-| ------------------------------------ | ------------------------------------------ |
-| `make test-evals`                    | RAGAS agentic evals (tool accuracy, F1, schema quality) |
-| `make test-ground-truth`             | Differential tests (MCP vs direct API)     |
-| `make test-all-evals`                | All tests                                  |
-| `make test-all-evals VERBOSE=1`      | All tests with full MCP response output    |
+| Command                              | Descripción                                              |
+| ------------------------------------ | -------------------------------------------------------- |
+| `make test-evals`                    | Evaluaciones agénticas RAGAS (precisión de herramientas, F1, calidad de esquema) |
+| `make test-ground-truth`             | Pruebas diferenciales (MCP vs API directa)               |
+| `make test-all-evals`                | Todas las pruebas                                        |
+| `make test-all-evals VERBOSE=1`      | Todas las pruebas con salida completa de respuestas MCP  |
 
-Add `PYTEST_ARGS=` for extra pytest options:
+Agregue `PYTEST_ARGS=` para opciones adicionales de pytest:
 
 ```bash
 # Run a single test
@@ -237,7 +266,7 @@ make test-evals PYTEST_ARGS="-k test_ce11_today_date"
 make test-ground-truth VERBOSE=1
 ```
 
-### Test Structure
+### Estructura de Pruebas
 
 ```
 tests/
@@ -246,7 +275,7 @@ tests/
 │   ├── gateway_client.py        # MCP client → AgentCore Gateway (HTTP + JWT)
 │   ├── ground_truth.py          # Direct boto3 calls to Cost Explorer / Athena
 │   ├── oauth_token.py           # OAuth2 PKCE flow for JWT token
-│   ├── comparators.py           # Differential comparison (MCP vs API response formats)
+│   ├── comparators.py          # Differential comparison (MCP vs API response formats)
 │   └── finops_metrics.py        # Custom RAGAS metrics (AspectCritic, RubricsScore)
 ├── scenarios/
 │   ├── cost_explorer.py         # 12 eval scenarios (CE-1 to CE-12)
@@ -258,31 +287,31 @@ tests/
 └── test_ground_truth.py         # Differential: MCP result == direct API result
 ```
 
-### Eval Tiers
+### Niveles de Evaluación
 
-1. **Deterministic** — Tool call accuracy and F1 (no LLM needed). Validates correct tool selection, parameter formats, and schema compliance.
-2. **LLM-as-judge** — `AgentGoalAccuracy` + custom `AspectCritic` metrics via Bedrock Claude. Evaluates error handling, DDL rejection, and FinOps-specific quality.
-3. **Ground truth** — Calls the same query through both MCP Gateway and direct boto3, then compares results. Catches data mismatches, format discrepancies, and cross-account access issues.
+1. **Determinístico** — Precisión de llamadas a herramientas y F1 (no requiere LLM). Valida la selección correcta de herramientas, formatos de parámetros y cumplimiento del esquema.
+2. **LLM como juez** — `AgentGoalAccuracy` + métricas personalizadas `AspectCritic` mediante Bedrock Claude. Evalúa el manejo de errores, rechazo de DDL y calidad específica de FinOps.
+3. **Ground truth** — Ejecuta la misma consulta tanto a través del MCP Gateway como mediante boto3 directo, y luego compara los resultados. Detecta discrepancias en datos, diferencias de formato y problemas de acceso multi-cuenta.
 
-## Make Commands
+## Comandos Make
 
-| Command               | Description                                           |
-| --------------------- | ----------------------------------------------------- |
-| `make setup`          | Initial setup - creates config files from examples    |
-| `make init`           | Initialize Terraform                                  |
-| `make plan`           | Show execution plan (check for drift)                 |
-| `make apply`          | Apply changes (with confirmation)                     |
-| `make deploy`         | Full deploy: `apply-auto` + `update-schemas`          |
-| `make update-schemas` | Update gateway tool schemas (auto-detects gateway ID) |
-| `make output`         | Show outputs (gateway endpoint, etc.)                 |
-| `make test-setup`     | Write test config to `.env` and prompt for OAuth creds |
-| `make test-token`     | Authenticate and cache JWT token (opens browser)      |
-| `make test-all-evals` | Run full eval suite (`VERBOSE=1` for response output) |
-| `make destroy`        | Destroy all resources                                 |
+| Command               | Descripción                                                          |
+| --------------------- | -------------------------------------------------------------------- |
+| `make setup`          | Configuración inicial - crea archivos de configuración desde ejemplos |
+| `make init`           | Inicializar Terraform                                                |
+| `make plan`           | Mostrar plan de ejecución (verificar cambios)                        |
+| `make apply`          | Aplicar cambios (con confirmación)                                   |
+| `make deploy`         | Despliegue completo: `apply-auto` + `update-schemas`                 |
+| `make update-schemas` | Actualizar esquemas de herramientas del gateway (detecta automáticamente el ID del gateway) |
+| `make output`         | Mostrar salidas (endpoint del gateway, etc.)                         |
+| `make test-setup`     | Escribir configuración de pruebas en `.env` y solicitar credenciales OAuth |
+| `make test-token`     | Autenticar y almacenar en caché el token JWT (abre el navegador)     |
+| `make test-all-evals` | Ejecutar suite completa de evaluaciones (`VERBOSE=1` para salida de respuestas) |
+| `make destroy`        | Destruir todos los recursos                                          |
 
-> **Note:** After `make apply`, run `make update-schemas` to update gateway targets with full tool definitions. Or use `make deploy` which does both.
+> **Nota:** Después de `make apply`, ejecute `make update-schemas` para actualizar los destinos del gateway con las definiciones completas de herramientas. O use `make deploy` que realiza ambas acciones.
 
-## Cleanup
+## Limpieza
 
 ```bash
 make destroy

@@ -52,6 +52,7 @@ jwt_allowed_clients   = []  # Empty = allow all clients
 # For more permissions, use: arn:aws:iam::aws:policy/PowerUserAccess
 runtime_aws_policy_arn = "arn:aws:iam::aws:policy/ReadOnlyAccess"
 
+
 # -----------------------------------------------------------------------------
 # CUR (Cost and Usage Report) Configuration
 # -----------------------------------------------------------------------------

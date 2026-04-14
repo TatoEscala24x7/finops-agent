@@ -34,6 +34,7 @@ variable "mcp_server_image_registry" {
   default     = "709825985650.dkr.ecr.us-east-1.amazonaws.com/amazon-web-services/aws-api-mcp-server"
 }
 
+
 # -----------------------------------------------------------------------------
 # Lambda Configuration
 # -----------------------------------------------------------------------------

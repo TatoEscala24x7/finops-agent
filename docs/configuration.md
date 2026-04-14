@@ -1,10 +1,12 @@
-# Configuration Guide
+# Guía de Configuración
 
-## Configuration Files
+Esta guía detalla todas las opciones de configuración del AWS FinOps Agent. Está dirigida a ingenieros DevOps y administradores de plataforma que necesitan desplegar y mantener la infraestructura. Para una visión general del proyecto, consulte el [README](../README.md). Para la arquitectura técnica, consulte [Arquitectura](architecture.md).
+
+## Archivos de Configuración
 
 ### terraform/config/.env
 
-AWS credentials and region for Makefile commands.
+Credenciales de AWS y región para los comandos del Makefile.
 
 ```bash
 AWS_PROFILE=default
@@ -13,13 +15,13 @@ AWS_REGION=us-east-1
 
 ### terraform/config/terraform.tfvars
 
-Main Terraform configuration. Created from `terraform.tfvars.example` by `make setup`.
+Configuración principal de Terraform. Se crea a partir de `terraform.tfvars.example` mediante `make setup`.
 
-#### CUR Configuration (Required)
+#### Configuración de CUR (Obligatoria)
 
-You **must** configure these variables to match your CUR 2.0 export. Find these values in the [AWS Glue Data Catalog](https://docs.aws.amazon.com/glue/latest/dg/catalog-and-crawler.html) or Athena console.
+**Debe** configurar estas variables para que coincidan con su exportación de CUR 2.0. Encuentre estos valores en el [AWS Glue Data Catalog](https://docs.aws.amazon.com/glue/latest/dg/catalog-and-crawler.html) o en la consola de Athena.
 
-> **S3 Security**: Your CUR S3 bucket should have Block Public Access enabled, server-side encryption (SSE-S3 or SSE-KMS), versioning, and a bucket policy requiring TLS (`aws:SecureTransport`). See [SECURITY.md](../SECURITY.md#s3-security-requirements) for details.
+> **Seguridad de S3**: Su bucket de S3 para CUR debe tener habilitado el Bloqueo de Acceso Público, cifrado del lado del servidor (SSE-S3 o SSE-KMS), versionado y una política de bucket que requiera TLS (`aws:SecureTransport`). Consulte [SECURITY.md](../SECURITY.md#s3-security-requirements) para más detalles.
 
 ```hcl
 # CUR (Cost and Usage Report) Configuration
@@ -30,13 +32,13 @@ cur_athena_output_location = ""                     # Optional: custom S3 path f
                                                     # Defaults to s3://{cur_bucket}/athena-results/
 ```
 
-To find your CUR database and table names:
-1. Go to AWS Console → Athena → Query Editor
-2. In the left panel, look under "Data" → "AwsDataCatalog"
-3. Find the database (often named like `athenacurcfn_your_report_name`)
-4. The table is typically named after your CUR export
+Para encontrar los nombres de su base de datos y tabla de CUR:
+1. Vaya a la Consola de AWS → Athena → Editor de Consultas
+2. En el panel izquierdo, busque en "Data" → "AwsDataCatalog"
+3. Encuentre la base de datos (generalmente con un nombre como `athenacurcfn_your_report_name`)
+4. La tabla normalmente lleva el nombre de su exportación de CUR
 
-#### Other Settings
+#### Otras Configuraciones
 
 ```hcl
 # Project settings
@@ -69,11 +71,11 @@ tags = {
 }
 ```
 
-## Authentication Options
+## Opciones de Autenticación
 
-### CUSTOM_JWT - Recommended
+### CUSTOM_JWT - Recomendado
 
-Uses an OIDC-compliant identity provider for JWT-based authentication.
+Utiliza un proveedor de identidad compatible con OIDC para autenticación basada en JWT.
 
 ```hcl
 gateway_auth_type     = "CUSTOM_JWT"
@@ -83,7 +85,7 @@ jwt_allowed_audiences = ["your-audience-id"]
 
 ### AWS_IAM
 
-Uses AWS IAM for authentication (SigV4 signing).
+Utiliza AWS IAM para autenticación (firma SigV4).
 
 ```hcl
 gateway_auth_type = "AWS_IAM"
@@ -91,27 +93,41 @@ gateway_auth_type = "AWS_IAM"
 
 ### NONE
 
-No authentication. **Do not use in production** — this exposes the gateway to unauthenticated access.
+Sin autenticación. **No usar en producción** — esto expone el gateway a acceso no autenticado.
 
 ```hcl
 gateway_auth_type = "NONE"
 ```
 
-## Runtime Permissions
+## Permisos del Runtime
 
-By default, the MCP server has `ReadOnlyAccess` plus write permissions for specific services.
+Por defecto, el servidor MCP tiene `ReadOnlyAccess` más permisos de escritura para servicios específicos.
 
-### Default Permissions
+### Permisos Predeterminados
 
-| Service | Permissions | Purpose |
-|---------|-------------|---------|
-| AWS APIs | ReadOnlyAccess | Read access to most AWS services |
-| Athena | StartQueryExecution, StopQueryExecution | Execute Athena queries |
-| S3 | PutObject, GetBucketLocation | Write Athena query results |
+| Servicio | Permisos | Propósito |
+|----------|----------|-----------|
+| AWS APIs | ReadOnlyAccess | Acceso de lectura a la mayoría de los servicios de AWS |
+| Athena | StartQueryExecution, StopQueryExecution | Ejecutar consultas de Athena |
+| S3 | PutObject, GetBucketLocation | Escribir resultados de consultas de Athena |
 
-S3 write permissions are scoped to buckets matching `*-athena-results` and `*-cur-*` patterns.
+Los permisos de escritura en S3 están limitados a buckets que coincidan con los patrones `*-athena-results` y `*-cur-*`.
 
-### Customizing Permissions
+### Permisos de la Lambda de Pricing
+
+La Lambda `pricing-mcp` tiene un rol IAM independiente con permisos específicos para la API de AWS Pricing:
+
+| Acción | Propósito |
+|--------|-----------|
+| `pricing:DescribeServices` | Listar servicios disponibles en el catálogo de precios |
+| `pricing:GetAttributeValues` | Obtener valores válidos para filtros de precios |
+| `pricing:GetProducts` | Consultar precios con filtros específicos |
+| `pricing:ListPriceLists` | Listar archivos de precios disponibles para descarga |
+| `pricing:GetPriceListFileUrl` | Obtener URLs de descarga de datos de precios en lote |
+
+Estas acciones son de solo lectura y no generan costos adicionales. La API de Pricing no soporta permisos a nivel de recurso, por lo que el recurso es `"*"`.
+
+### Personalización de Permisos
 
 ```hcl
 # More permissions (use with caution)
@@ -121,39 +137,40 @@ runtime_aws_policy_arn = "arn:aws:iam::aws:policy/PowerUserAccess"
 runtime_aws_policy_arn = "arn:aws:iam::123456789012:policy/MyCustomPolicy"
 ```
 
-## Make Commands
+## Comandos Make
 
-| Command | Description |
+| Comando | Descripción |
 |---------|-------------|
-| `make help` | Show all available commands |
-| `make setup` | Copy example configs and initialize |
-| `make init` | Initialize Terraform |
-| `make plan` | Show execution plan |
-| `make apply` | Apply changes (with confirmation) |
-| `make apply-auto` | Apply changes (auto-approve) |
-| `make deploy` | Full deploy (apply + update tool schemas) |
-| `make update-schemas` | Update Gateway tool schemas (run after apply) |
-| `make test-lambdas` | Test all MCP Lambda functions |
-| `make destroy` | Destroy all resources |
-| `make output` | Show outputs (gateway endpoint, etc.) |
-| `make fmt` | Format Terraform files |
-| `make validate` | Validate configuration |
-| `make lint` | Run tflint checks |
-| `make check` | Run formatting, validation, and linting |
+| `make help` | Mostrar todos los comandos disponibles |
+| `make setup` | Copiar configuraciones de ejemplo e inicializar |
+| `make init` | Inicializar Terraform |
+| `make plan` | Mostrar el plan de ejecución |
+| `make apply` | Aplicar cambios (con confirmación) |
+| `make apply-auto` | Aplicar cambios (aprobación automática) |
+| `make deploy` | Despliegue completo (apply + actualizar esquemas de herramientas) |
+| `make update-schemas` | Actualizar esquemas de herramientas del Gateway (ejecutar después de apply) |
+| `make test-lambdas` | Probar todas las funciones Lambda de MCP |
+| `make destroy` | Destruir todos los recursos |
+| `make output` | Mostrar salidas (endpoint del gateway, etc.) |
+| `make fmt` | Formatear archivos de Terraform |
+| `make validate` | Validar la configuración |
+| `make lint` | Ejecutar verificaciones de tflint |
+| `make check` | Ejecutar formateo, validación y linting |
 
-## Outputs
+## Salidas
 
-After deployment, run `make output` to get:
+Después del despliegue, ejecute `make output` para obtener:
 
-| Output | Description |
+| Salida | Descripción |
 |--------|-------------|
-| `gateway_endpoint` | MCP endpoint URL for client configuration |
-| `gateway_id` | AgentCore Gateway identifier |
-| `runtime_arn` | AgentCore Runtime ARN |
-| `lambda_function_arn` | Lambda proxy function ARN |
-| `mcp_client_config` | Example configuration for MCP clients |
+| `gateway_endpoint` | URL del endpoint MCP para configuración de clientes |
+| `gateway_id` | Identificador del AgentCore Gateway |
+| `runtime_arn` | ARN del AgentCore Runtime |
+| `lambda_function_arn` | ARN de la función Lambda proxy |
+| `mcp_pricing_lambda_arn` | ARN de la función Lambda de Pricing MCP |
+| `mcp_client_config` | Configuración de ejemplo para clientes MCP |
 
-Example:
+Ejemplo:
 
 ```
 gateway_endpoint = "https://your-gateway-id.gateway.bedrock-agentcore.us-east-1.amazonaws.com/mcp"
@@ -165,14 +182,14 @@ mcp_client_config = {
 }
 ```
 
-## n8n Cross-Account Setup
+## Configuración de n8n entre Cuentas
 
-To enable n8n workflows from another AWS account to invoke the cur-analyst Lambda:
+Para permitir que los flujos de trabajo de n8n desde otra cuenta de AWS invoquen la Lambda cur-analyst:
 
-Add to `terraform/config/.env`:
+Agregue a `terraform/config/.env`:
 
 ```bash
 TF_VAR_n8n_cross_account_id=123456789012
 ```
 
-See [n8n Integration Guide](n8n-integration.md) for complete setup instructions.
+Consulte la [Guía de Integración con n8n](n8n-integration.md) para instrucciones completas de configuración.

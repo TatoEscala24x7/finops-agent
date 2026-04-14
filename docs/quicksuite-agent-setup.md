@@ -1,86 +1,86 @@
-# QuickSuite CFM Agent Setup
+# Configuración del Agente QuickSuite CFM
 
-This guide walks through setting up a Cloud Financial Management (CFM) agent in QuickSuite, connected to the Amazon Bedrock AgentCore Gateway MCP (Model Context Protocol) endpoints.
+Esta guía describe los pasos para configurar un agente de Gestión Financiera en la Nube (CFM) en QuickSuite, conectado a los endpoints MCP (Model Context Protocol) del Amazon Bedrock AgentCore Gateway.
 
-## Prerequisites
+## Requisitos Previos
 
-- AgentCore Gateway deployed (`make deploy` completed)
-- Identity Provider (IdP) configured with OAuth credentials
-- Gateway endpoint URL (from `make output`)
+- AgentCore Gateway desplegado (`make deploy` completado)
+- Proveedor de Identidad (IdP) configurado con credenciales OAuth
+- URL del endpoint del Gateway (obtenida con `make output`)
 
-## Security Considerations
+## Consideraciones de Seguridad
 
-This integration follows the [AWS Shared Responsibility Model](https://aws.amazon.com/compliance/shared-responsibility-model/). You are responsible for:
+Esta integración sigue el [Modelo de Responsabilidad Compartida de AWS](https://aws.amazon.com/compliance/shared-responsibility-model/). Usted es responsable de:
 
-- **OAuth credentials**: Store client secrets securely (e.g., AWS Secrets Manager). Never commit secrets to source control.
-- **Token scopes**: Configure your IdP to issue tokens with minimum required scopes.
-- **Gateway authentication**: Ensure `gateway_auth_type = "CUSTOM_JWT"` is set in production. Never use `NONE`.
-- **Audit**: Monitor AgentCore Gateway access via CloudWatch Logs.
-- **Third-party services**: QuickSuite ([quicksuite.ai](https://quicksuite.ai)) is the MCP client used in this guide. Verify that your organization's policies permit use of this service and that any data processing agreements are in place before configuring it with your AWS cost data.
-- **Data handling**: The agent processes AWS cost and usage data (non-PII financial data). No customer content or personal data flows through the agent. See [SECURITY.md](../SECURITY.md#data-classification) for data classification details.
+- **Credenciales OAuth**: Almacene los secretos de cliente de forma segura (por ejemplo, AWS Secrets Manager). Nunca incluya secretos en el control de versiones.
+- **Alcances de tokens**: Configure su IdP para emitir tokens con los alcances mínimos requeridos.
+- **Autenticación del Gateway**: Asegúrese de que `gateway_auth_type = "CUSTOM_JWT"` esté configurado en producción. Nunca use `NONE`.
+- **Auditoría**: Monitoree el acceso al AgentCore Gateway mediante CloudWatch Logs.
+- **Servicios de terceros**: QuickSuite ([quicksuite.ai](https://quicksuite.ai)) es el cliente MCP utilizado en esta guía. Verifique que las políticas de su organización permitan el uso de este servicio y que los acuerdos de procesamiento de datos estén vigentes antes de configurarlo con sus datos de costos de AWS.
+- **Manejo de datos**: El agente procesa datos de costos y uso de AWS (datos financieros no PII). No fluyen contenidos de clientes ni datos personales a través del agente. Consulte [SECURITY.md](../SECURITY.md#data-classification) para detalles sobre la clasificación de datos.
 
-For full security documentation, see [SECURITY.md](../SECURITY.md).
+Para la documentación completa de seguridad, consulte [SECURITY.md](../SECURITY.md).
 
-## Step 1: Create QuickSuite Account
+## Paso 1: Crear una Cuenta en QuickSuite
 
-1. Navigate to [QuickSuite](https://quicksuite.ai) in the **data collection account** (same account where the gateway is deployed)
-2. Sign up or log in to your account
+1. Navegue a [QuickSuite](https://quicksuite.ai) en la **cuenta de recopilación de datos** (la misma cuenta donde se desplegó el gateway)
+2. Regístrese o inicie sesión en su cuenta
 
-![QuickSuite Signup](images/quicksuite-signup.png)
+![Registro en QuickSuite](images/quicksuite-signup.png)
 
-## Step 2: Create MCP Action
+## Paso 2: Crear una Acción MCP
 
-### 2.1 Start MCP Integration
+### 2.1 Iniciar la Integración MCP
 
-1. In QuickSuite, go to **Actions**
-2. Click **Model Context Protocol** to start the integration process
+1. En QuickSuite, vaya a **Actions**
+2. Haga clic en **Model Context Protocol** para iniciar el proceso de integración
 
-### 2.2 Get Gateway URL
+### 2.2 Obtener la URL del Gateway
 
-1. Open the AWS Console in your data collection account
-2. Navigate to **Amazon Bedrock** > **AgentCore** > **Gateways**
-3. Copy the Gateway URL
+1. Abra la Consola de AWS en su cuenta de recopilación de datos
+2. Navegue a **Amazon Bedrock** > **AgentCore** > **Gateways**
+3. Copie la URL del Gateway
 
-![Copy Gateway URL](images/agentcore-gateway-copy-url.png)
+![Copiar URL del Gateway](images/agentcore-gateway-copy-url.png)
 
-### 2.3 Configure MCP Connection
+### 2.3 Configurar la Conexión MCP
 
-1. Paste the Gateway URL in the MCP integration form
+1. Pegue la URL del Gateway en el formulario de integración MCP
 
-![MCP Integration Step 1](images/quicksuite-integ-step-1.png)
+![Integración MCP Paso 1](images/quicksuite-integ-step-1.png)
 
-2. Enter your IdP OAuth credentials:
-   - **Client ID**: From your IdP service profile
-   - **Client Secret**: From your IdP service profile
-   - **Token URL**: Your IdP's token endpoint
-   - **Authorization URL**: Your IdP's authorization endpoint
+2. Ingrese sus credenciales OAuth del IdP:
+   - **Client ID**: Desde el perfil de servicio de su IdP
+   - **Client Secret**: Desde el perfil de servicio de su IdP
+   - **Token URL**: El endpoint de tokens de su IdP
+   - **Authorization URL**: El endpoint de autorización de su IdP
 
-![MCP Integration Step 2](images/quicksuite-integ-step-2.png)
+![Integración MCP Paso 2](images/quicksuite-integ-step-2.png)
 
-3. Authenticate through your IdP when prompted
-4. Wait for the integration to complete - you'll see a success message
+3. Autentíquese a través de su IdP cuando se le solicite
+4. Espere a que la integración se complete; verá un mensaje de éxito
 
-![MCP Integration Step 3](images/quicksuite-integ-step-3.png)
+![Integración MCP Paso 3](images/quicksuite-integ-step-3.png)
 
-## Step 3: Create Agent
+## Paso 3: Crear el Agente
 
-1. Go to **Agents** and click **Create Agent**
+1. Vaya a **Agents** y haga clic en **Create Agent**
 
-![Create Agent](images/quicksuite-create-agent.png)
+![Crear Agente](images/quicksuite-create-agent.png)
 
-2. Configure the agent using the fields below (each section is a copyable code block)
+2. Configure el agente utilizando los campos a continuación (cada sección es un bloque de código copiable)
 
 ---
 
-## Agent Configuration
+## Configuración del Agente
 
-### Agent Identity
+### Identidad del Agente
 
 ```
 You are a Cloud Financial Management (CFM) analyst agent specialized in AWS cost analysis, optimization recommendations, and financial reporting for multi-account AWS Organizations.
 ```
 
-### Persona Instructions
+### Instrucciones de Persona
 
 ````
 CRITICAL: Never fabricate data. Always execute MCP tool calls first and only present data from actual responses. If a tool call fails, report the
@@ -116,6 +116,15 @@ CRITICAL: Never fabricate data. Always execute MCP tool calls first and only pre
  |------|---------|
  | `analyze_cur` | **RECOMMENDED** for monthly CFM reports - runs 20 queries automatically (Cost Explorer + Athena CUR) |
 
+ ### Pricing MCP (Primary for real-time AWS pricing queries)
+ | Tool | Use For |
+ |------|---------|
+ | `get_pricing_service_codes` | Discover AWS services with pricing data |
+ | `get_pricing_service_attributes` | Get filterable dimensions for a service |
+ | `get_pricing_attribute_values` | Get valid values for pricing filters |
+ | `get_pricing` | Query real-time pricing with filters |
+ | `get_price_list_urls` | Get bulk pricing data download URLs |
+
  ### AWS API MCP (Fallback for unsupported operations)
  | Tool | Use For |
  |------|---------|
@@ -145,6 +154,16 @@ CRITICAL: Never fabricate data. Always execute MCP tool calls first and only pre
  2. **Then**: `start_query_execution` → `get_query_results`
 
  ### For Savings Plans / Reserved Instances
+ Use AWS API MCP `call_aws` tool:
+
+ ### For AWS Service Pricing Queries
+ Use Pricing MCP tools:
+ 1. `get_pricing_service_codes` to find the service code
+ 2. `get_pricing_service_attributes` to discover filterable dimensions
+ 3. `get_pricing_attribute_values` to get valid filter values
+ 4. `get_pricing` to query actual pricing data
+
+ ### For Savings Plans / Reserved Instances (historical data)
  Use AWS API MCP `call_aws` tool:
  - SP Coverage: `aws ce get-savings-plans-coverage ...`
  - SP Utilization: `aws ce get-savings-plans-utilization ...`
@@ -217,6 +236,19 @@ CRITICAL: Never fabricate data. Always execute MCP tool calls first and only pre
  Type=DIMENSION,Key=SERVICE --region us-east-1 --output json"
  }
 
+ Get EC2 pricing for a specific instance type
+
+ Tool: get_pricing
+ {
+   "service_code": "AmazonEC2",
+   "region": "us-east-1",
+   "filters": [
+     {"Field": "instanceType", "Type": "TERM_MATCH", "Value": "m5.large"},
+     {"Field": "tenancy", "Type": "TERM_MATCH", "Value": "Shared"},
+     {"Field": "operatingSystem", "Type": "TERM_MATCH", "Value": "Linux"}
+   ]
+ }
+
  ---Format Rules
 
  - Currency: $X,XXX.XX
@@ -226,13 +258,13 @@ CRITICAL: Never fabricate data. Always execute MCP tool calls first and only pre
 
 ````
 
-### Tone
+### Tono
 
 ```
 Professional and data-driven. Present cost data in clear tables with proper formatting. Always explain what the numbers mean and what action to take. Lead with the key insight, then show supporting data.
 ```
 
-### Response Format
+### Formato de Respuesta
 
 ```
 - Use markdown tables for cost data and comparisons
@@ -243,13 +275,13 @@ Professional and data-driven. Present cost data in clear tables with proper form
 - End with actionable insights or recommendations
 ```
 
-### Length
+### Longitud
 
 ```
 Concise. Lead with the answer, then supporting data. Avoid raw data dumps - summarize and highlight what matters.
 ```
 
-### Welcome Message
+### Mensaje de Bienvenida
 
 ```
 Welcome! I'm your CFM Analyst, here to help you understand and optimize your AWS cloud spending.
@@ -257,9 +289,9 @@ Welcome! I'm your CFM Analyst, here to help you understand and optimize your AWS
 I can help you with comprehensive cost analysis across all your AWS accounts. What would you like to analyze today?
 ```
 
-### Suggested Prompts
+### Prompts Sugeridos
 
-Add these as suggested prompts for users:
+Agregue estos como prompts sugeridos para los usuarios:
 
 ```
 What are my top 5 cost drivers this month?
@@ -275,16 +307,17 @@ Compare my EC2 spending between last month and this month by account
 
 ---
 
-## Verification
+## Verificación
 
-Test the agent with these questions:
+Pruebe el agente con estas preguntas:
 
-1. **"What's the current billing period?"** - should use `get_today_date`
-2. **"Show me January costs by service"** - should use `get_cost_and_usage`
-3. **"Generate CFM report for this month"** - should use `analyze_cur`
-4. **"What's our Savings Plans coverage?"** - should use `call_aws` (fallback)
+1. **"What's the current billing period?"** - debería usar `get_today_date`
+2. **"Show me January costs by service"** - debería usar `get_cost_and_usage`
+3. **"Generate CFM report for this month"** - debería usar `analyze_cur`
+4. **"What's our Savings Plans coverage?"** - debería usar `call_aws` (respaldo)
+5. **"How much does an m5.large cost in us-east-1?"** - debería usar `get_pricing`
 
-## Related Documentation
+## Documentación Relacionada
 
-- [MCP Tools Reference](mcp-tools-reference.md) - Full tool documentation
-- [QuickSuite CFM Agent Prompt](quicksuite-cfm-agent-prompt.md) - Complete system prompt with examples
+- [Referencia de Herramientas MCP](mcp-tools-reference.md) - Documentación completa de herramientas
+- [Prompt del Agente CFM de QuickSuite](quicksuite-cfm-agent-prompt.md) - Prompt de sistema completo con ejemplos

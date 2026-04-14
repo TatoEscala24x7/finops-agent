@@ -54,6 +54,11 @@ output "mcp_athena_lambda_arn" {
   value       = module.mcp_athena.function_arn
 }
 
+output "mcp_pricing_lambda_arn" {
+  description = "Pricing MCP Lambda function ARN"
+  value       = module.mcp_pricing.function_arn
+}
+
 output "mcp_target_ids" {
   description = "Map of MCP Lambda target names to their target IDs"
   value       = module.agentcore_gateway.mcp_target_ids
@@ -70,6 +75,7 @@ output "mcp_client_config" {
       test          = "test-mcp"
       cost_explorer = "cost-explorer-mcp"
       athena        = "athena-mcp"
+      pricing       = "pricing-mcp"
     }
   }
 }

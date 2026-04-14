@@ -35,6 +35,7 @@ locals {
   management_role_arn = local.cross_account_enabled ? aws_iam_role.mcp_gateway_cross_account[0].arn : ""
 }
 
+
 # Trust policy - allows data collection account to assume this role
 data "aws_iam_policy_document" "cross_account_trust" {
   count = var.management_account_profile != "" ? 1 : 0

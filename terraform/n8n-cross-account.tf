@@ -35,6 +35,7 @@ resource "aws_iam_role" "n8n_lambda_invoker" {
   name        = "${var.project_name}-n8n-lambda-invoker"
   description = "Allows n8n from account ${local.n8n_account_id} to invoke cur-analyst Lambda"
 
+
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [

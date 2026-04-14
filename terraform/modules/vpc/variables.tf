@@ -21,7 +21,7 @@ variable "vpc_cidr" {
 variable "interface_endpoint_services" {
   description = "List of AWS service suffixes for interface VPC endpoints (e.g., 'sts', 'logs')"
   type        = list(string)
-  default     = ["sts", "logs", "athena", "glue", "ce", "bedrock-agentcore"]
+  default     = ["sts", "logs", "athena", "glue", "ce", "bedrock-agentcore", "pricing"]
 }
 
 variable "flow_log_retention_in_days" {
